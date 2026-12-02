@@ -826,10 +826,6 @@ function showTab(name) {
     b.setAttribute('aria-selected', String(n === name));
     b.tabIndex = n === name ? 0 : -1;
   });
-  const panel = $('tab-' + name);
-  if (panel) {
-    panel.querySelectorAll('.block').forEach(el => el.classList.add('shown'));
-  }
   if (from !== name) window.scrollTo(0, tabScroll[name] || 0);
   if (name === 'map') {
     // The map and its libraries load the first time this tab opens.
@@ -1352,6 +1348,7 @@ function lureCardsHtml(rec, clarity) {
 }
 const firstSentence = t => { const m = String(t || '').match(/^.*?[.!?](\s|$)/); return (m ? m[0] : String(t || '')).trim().replace(/[.!?]$/, ''); };
 // The outlook at the top of the Forecast: a plain-language summary, any safety warning and where to start.
+const WARN_ICON = '<svg class="owico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5M12 17h.01"/></svg>';
 function renderOutlook(c, adv) {
   const rec = adv.lures, top = rec && rec.picks[0], k = rec ? rec.k : null, b = c.best, s = c.dayScore;
   const lead = s >= 80 ? 'Conditions look excellent' : s >= 68 ? 'Conditions look promising' : s >= 55 ? 'Conditions look fair' : s >= 40 ? 'Expect a slow bite' : 'Expect a tough day';
@@ -1370,7 +1367,7 @@ function renderOutlook(c, adv) {
   const warn = b.thunder ? 'Thunderstorms are likely around your best window. Get off the water at the first thunder.'
     : b.wind >= 25 ? 'Strong wind. Take care on open water, especially in kayaks and small boats.' : '';
   $('outlookWarn').hidden = !warn;
-  $('outlookWarn').textContent = warn ? '⚠ ' + warn : '';
+  $('outlookWarn').innerHTML = warn ? WARN_ICON + '<span>' + esc(warn) + '</span>' : '';
   const box = $('startWith');
   if (!top) { box.hidden = true; return; }
   const r = (label, val) => `<div><dt>${label}</dt><dd>${esc(val)}</dd></div>`;
@@ -1545,8 +1542,9 @@ async function load(opts) {
     placeDate = noon.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' });
     setPlaceTag();
     $('bestWindow').textContent = `Fish ${hh(startH)} to ${hh(endH)}`;
-    $('dailyScore').innerHTML = `<span class="num">${safeAvg}</span><span class="of">out of 100</span>`;
+    $('dailyScore').innerHTML = `<span class="num">${safeAvg}</span><span class="of" aria-hidden="true">/100</span><span class="sr"> out of 100</span>`;
     $('quality').textContent = quality(safeAvg) + ' day overall';
+    $('quality').style.setProperty('--t', heat(safeAvg));
     updateGauge(safeAvg);
     // Conditions list (the outlook summary itself is written by renderAdvice, which knows the top lure)
     $('condWhen').textContent = `At your best hour, ${hh(startH)} to ${hh(endH)}`;
@@ -1568,11 +1566,12 @@ async function load(opts) {
 
     // hour bars
     currentHours = arr.filter(x => { const t = hourOf(x.h.time); return t >= 5 && t <= 20; });
+    const dawnH = hourOf(sunrise), duskH = hourOf(sunset);   // first and last light get a soft horizon band
     $('hours').classList.remove('in');
     $('hours').innerHTML = currentHours.map((x, n) => {
       const t = hourOf(x.h.time);
       const inWin = t >= startH && t < endH;
-      return `<button type="button" class="bar${inWin ? ' win' : ''}${x.night ? ' dark' : ''}" data-i="${x.i}" aria-pressed="false" aria-label="${hh(t)}, score ${x.score}${inWin ? ', in best window' : ''}${x.night ? ', before sunrise or after sunset' : ''}">
+      return `<button type="button" class="bar${inWin ? ' win' : ''}${x.night ? ' dark' : ''}${t === dawnH ? ' dawn' : ''}${t === duskH ? ' dusk' : ''}" data-i="${x.i}" aria-pressed="false" aria-label="${hh(t)}, score ${x.score}${inWin ? ', in best window' : ''}${x.night ? ', before sunrise or after sunset' : ''}">
         <span class="track"><span class="fill" style="--h:${Math.max(6, x.score)}%;--t:${heat(x.score)};--i:${n}"></span></span>
         <span class="lbl${t % 3 === 0 ? ' show' : ''}">${t}</span>
       </button>`;
@@ -1648,7 +1647,6 @@ function renderWeek(data, ctx, a) {
       return `<button type="button" class="day" data-day="${esc(day)}" aria-pressed="${day === selected}" aria-label="${d.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' })}, score ${c.avg}">
         <div class="dn">${d.toLocaleDateString('en-ZA', { weekday: 'short' })} ${d.getDate()}</div>
         <div class="ds">${c.avg}</div>
-        <div class="mini"><i style="width:${clamp(c.avg)}%;--t:${heat(c.avg)}"></i></div>
         <div class="db">${quality(c.avg)}</div>
       </button>`;
     }).join('');
@@ -1784,7 +1782,7 @@ function renderMySpots() {
   const box = $('mySpots');
   if (typeof renderSpotDetails === 'function') renderSpotDetails();
   if (!spots.length) {
-    box.innerHTML = '<div class="empty"><div class="emptyicon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></div>' +
+    box.innerHTML = '<div class="empty"><div class="emptyicon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></div>' +
       '<div class="emptybody"><h3>Keep your own fishing spots</h3>' +
       '<p>Save the points, bays and banks you actually fish, then pull up their forecast from the spot picker whenever you like.</p>' +
       '<ol class="emptysteps"><li>Tap the map where you fish to drop a pin.</li><li>Drag it to fine-tune, then give it a name.</li><li>Press Save spot. It stays on this device.</li></ol>' +
@@ -2428,7 +2426,7 @@ function renderLogSummary(a) {
     `<p class="fine">${firm}</p>` + note + '</div>';
 }
 
-const EMPTY_LOG = '<div class="empty"><div class="emptyicon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c3-5 8-7 12-5 2 1 4 3 6 5-2 2-4 4-6 5-4 2-9 0-12-5z"/><path d="M3 12l-1-4M3 12l-1 4"/><circle cx="16.5" cy="11" r=".8" fill="currentColor"/></svg></div>' +
+const EMPTY_LOG = '<div class="empty"><div class="emptyicon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c3-5 8-7 12-5 2 1 4 3 6 5-2 2-4 4-6 5-4 2-9 0-12-5z"/><path d="M3 12l-1-4M3 12l-1 4"/><circle cx="16.5" cy="11" r=".8" fill="currentColor"/></svg></div>' +
   '<div class="emptybody"><h3>Your first session starts the story</h3>' +
   '<p>Each session you log is saved next to its forecast score. After a few outings you can see how the scores compare with the bass you actually caught, and learn which days, times and techniques are worth planning around.</p>' +
   '<ol class="emptysteps"><li>Choose a spot on the Forecast tab so the session can carry its score.</li><li>Fill in the date, bass caught and hours fished above. Tick a technique and time of day if you like.</li><li>Press Save session. Five scored sessions unlock the comparison.</li></ol>' +
@@ -2963,7 +2961,7 @@ function sheetBack(closeFn) {
       }
     });
     var cur = currentVal();
-    var tick = '<svg class="tick" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
+    var tick = '<svg class="tick" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
     function item(x) { return '<button type="button" class="sheetitem" data-v="' + esc(x.v) + '"' + (x.v === cur ? ' aria-current="true"' : '') + '><span>' + esc(x.t) + '</span>' + tick + '</button>'; }
     var html = '';
     if (spotItems.length) html += '<div class="sheetgrp">My spots</div>' + spotItems.map(item).join('');
@@ -3080,6 +3078,14 @@ function sheetBack(closeFn) {
 
 
 /* ---- Share image: draws the card onto a canvas ---- */
+// The share card's colours, in one place. Keep in step with .sharecard / .sc-* in index.html.
+const SHARE = {
+  bgFrom: '#12262E', bgTo: '#1D4E5C',   // flat diagonal, as .sharecard
+  text: '#F7F9F8', muted: '#A9BEC4', faint: 'rgba(169,190,196,.8)',
+  fish: '#EDF1EF', gold: '#E3A72F', score: '#FFD27A', onGold: '#12262E',
+  track: 'rgba(255,255,255,.14)',      // the empty part of the ring
+  rule: 'rgba(255,255,255,.16)'        // hairline above each tile
+};
 function drawShareCanvas(d, canvas) {
   const W = 1080, PAD = 72, R = 128, TH = 214;
   canvas.width = W; canvas.height = 1500;
@@ -3134,59 +3140,42 @@ function drawShareCanvas(d, canvas) {
   canvas.height = H;   // resizing resets the context, everything below redraws from scratch
 
   // ---- background ----
-  let g = ctx.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, '#0E1F26'); g.addColorStop(0.6, '#163C47'); g.addColorStop(1, '#1D4E5C');
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, SHARE.bgFrom); g.addColorStop(1, SHARE.bgTo);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  g = ctx.createRadialGradient(W, H, 0, W, H, 700);
-  g.addColorStop(0, 'rgba(227,167,47,.34)'); g.addColorStop(1, 'rgba(227,167,47,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  g = ctx.createRadialGradient(0, 0, 0, 0, 0, 640);
-  g.addColorStop(0, 'rgba(111,143,106,.32)'); g.addColorStop(1, 'rgba(111,143,106,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(237,241,239,.06)';
-  ctx.beginPath(); ctx.moveTo(0, H);
-  for (let x = 0; x <= W; x += 8) ctx.lineTo(x, H - 78 + Math.sin(x / 120) * 16);
-  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(237,241,239,.045)';
-  ctx.beginPath(); ctx.moveTo(0, H);
-  for (let x = 0; x <= W; x += 8) ctx.lineTo(x, H - 44 + Math.sin(x / 90 + 1.4) * 12);
-  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
 
   // ---- brand row ----
   ctx.save(); ctx.translate(PAD, 86); ctx.scale(1.3, 1.3);
-  ctx.fillStyle = '#EDF1EF';
+  ctx.fillStyle = SHARE.fish;
   ctx.fill(new Path2D('M2 22c6-10 16-16 28-16 8 0 14 3 20 8 3 2 6 3 9 2-2 3-5 5-9 6-1 4-4 7-8 9-5 2-11 1-15-2-3 3-7 4-11 3 2-3 3-7 2-10-5 1-10 1-16 0z'));
-  ctx.fillStyle = '#E3A72F'; ctx.beginPath(); ctx.arc(48, 16, 2.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = SHARE.gold; ctx.beginPath(); ctx.arc(48, 16, 2.4, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  ctx.fillStyle = '#F7F9F8'; ctx.font = font(800, 40);
+  ctx.fillStyle = SHARE.text; ctx.font = font(800, 40);
   ctx.fillText('BassCast SA', PAD + 64 * 1.3 + 18, 124);
   if (d.date) {
     const dt = fit(d.date, 430, 30, 22, 400, BODY);
-    ctx.textAlign = 'right'; ctx.fillStyle = '#A9BEC4'; ctx.font = font(400, dt.px, BODY);
+    ctx.textAlign = 'right'; ctx.fillStyle = SHARE.muted; ctx.font = font(400, dt.px, BODY);
     ctx.fillText(dt.text, W - PAD, 122); ctx.textAlign = 'left';
   }
 
   // ---- spot name ----
-  ctx.fillStyle = '#F7F9F8'; ctx.font = font(800, size);
+  ctx.fillStyle = SHARE.text; ctx.font = font(800, size);
   lines.forEach((l, i) => { ctx.fillText(l, PAD, nameBase + i * lineH); });
 
   // ---- score ring ----
   ctx.lineWidth = 24; ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(255,255,255,.14)';
+  ctx.strokeStyle = SHARE.track;
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
   const sc = Math.max(0, Math.min(100, Number(d.score) || 0));
   if (sc > 0) {
-    ctx.save();
-    ctx.shadowColor = 'rgba(227,167,47,.55)'; ctx.shadowBlur = 22;
-    ctx.strokeStyle = '#E3A72F';
+    ctx.strokeStyle = SHARE.gold;
     ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sc / 100); ctx.stroke();
-    ctx.restore();
   }
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#FFD27A'; ctx.font = font(800, 104);
+  ctx.fillStyle = SHARE.score; ctx.font = font(800, 104);
   ctx.fillText(String(d.score), cx, cy + 22);
-  ctx.fillStyle = '#A9BEC4'; ctx.font = font(400, 26, BODY);
+  ctx.fillStyle = SHARE.muted; ctx.font = font(400, 26, BODY);
   ctx.fillText('out of 100', cx, cy + 66);
   ctx.textAlign = 'left';
 
@@ -3195,20 +3184,18 @@ function drawShareCanvas(d, canvas) {
   const qual = d.qual ? d.qual + ' day' : 'Forecast';
   ctx.font = font(700, 32, BODY);
   const qw = Math.min(vw, ctx.measureText(qual).width + 56);
-  g = ctx.createLinearGradient(vx, 0, vx + qw, 0);
-  g.addColorStop(0, '#F3C260'); g.addColorStop(1, '#E3A72F');
-  ctx.fillStyle = g; rr(vx, cy - 112, qw, 64, 32); ctx.fill();
-  ctx.fillStyle = '#12262E'; ctx.textAlign = 'center';
+  ctx.fillStyle = SHARE.gold; rr(vx, cy - 112, qw, 64, 32); ctx.fill();
+  ctx.fillStyle = SHARE.onGold; ctx.textAlign = 'center';
   ctx.fillText(fit(qual, qw - 40, 32, 22, 700, BODY).text, vx + qw / 2, cy - 69);
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#A9BEC4'; ctx.font = font(400, 28, BODY);
+  ctx.fillStyle = SHARE.muted; ctx.font = font(400, 28, BODY);
   ctx.fillText('Best window', vx, cy - 4);
   const bw = fit(d.win, vw, 68, 36, 800);
-  ctx.fillStyle = '#F7F9F8'; ctx.font = font(800, bw.px);
+  ctx.fillStyle = SHARE.text; ctx.font = font(800, bw.px);
   ctx.fillText(bw.text, vx, cy + 66);
 
   // ---- condition tiles ----
-  const gap = 24, tw = (W - PAD * 2 - gap * 2) / 3;
+  const gap = 48, tw = (W - PAD * 2 - gap * 2) / 3;
   const tiles = [
     ['Wind', d.wind || '–', ''],
     ['Pressure', d.pr || '–', d.trend ? d.trend.charAt(0).toUpperCase() + d.trend.slice(1) : ''],
@@ -3216,18 +3203,17 @@ function drawShareCanvas(d, canvas) {
   ];
   tiles.forEach((t, i) => {
     const x = PAD + i * (tw + gap);
-    ctx.fillStyle = 'rgba(255,255,255,.07)'; rr(x, ty, tw, TH, 30); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; rr(x, ty, tw, TH, 30); ctx.stroke();
-    ctx.fillStyle = '#A9BEC4'; ctx.font = font(400, 24, BODY); ctx.fillText(t[0], x + 26, ty + 54);
-    const v = fit(t[1], tw - 52, 38, 24, 700);
-    ctx.fillStyle = '#F7F9F8'; ctx.font = font(700, v.px); ctx.fillText(v.text, x + 26, ty + 112);
-    if (t[2]) { const s2 = fit(t[2], tw - 52, 26, 20, 400, BODY); ctx.fillStyle = '#A9BEC4'; ctx.font = font(400, s2.px, BODY); ctx.fillText(s2.text, x + 26, ty + 156); }
+    ctx.fillStyle = SHARE.rule; ctx.fillRect(x, ty, tw, 3);   // hairline on top, no box
+    ctx.fillStyle = SHARE.muted; ctx.font = font(400, 24, BODY); ctx.fillText(t[0], x, ty + 62);
+    const v = fit(t[1], tw, 38, 24, 700);
+    ctx.fillStyle = SHARE.text; ctx.font = font(700, v.px); ctx.fillText(v.text, x, ty + 118);
+    if (t[2]) { const s2 = fit(t[2], tw, 26, 20, 400, BODY); ctx.fillStyle = SHARE.muted; ctx.font = font(400, s2.px, BODY); ctx.fillText(s2.text, x, ty + 160); }
   });
 
   // ---- footer ----
-  ctx.fillStyle = '#A9BEC4'; ctx.font = font(400, 28, BODY);
+  ctx.fillStyle = SHARE.muted; ctx.font = font(400, 28, BODY);
   if (d.sr && d.ss) ctx.fillText('Sunrise ' + d.sr + '  ·  Sunset ' + d.ss, PAD, ty + TH + 70);
-  ctx.textAlign = 'right'; ctx.font = font(400, 24, BODY); ctx.fillStyle = 'rgba(169,190,196,.8)';
+  ctx.textAlign = 'right'; ctx.font = font(400, 24, BODY); ctx.fillStyle = SHARE.faint;
   ctx.fillText('Bass conditions for SA dams', W - PAD, ty + TH + 70);
   ctx.textAlign = 'left';
   return canvas;
