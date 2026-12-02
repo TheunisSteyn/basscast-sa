@@ -777,11 +777,18 @@ function zonedNow(tz, d = new Date()) {
   };
   try { return parts(tz || SA_TZ); } catch { return parts(SA_TZ); }
 }
-function updateClock() {
+function updateClock(check = true) {
   const now = new Date();
   $('liveDate').textContent = now.toLocaleDateString('en-ZA', { timeZone: SA_TZ, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   $('liveTime').textContent = now.toLocaleTimeString('en-ZA', { timeZone: SA_TZ, hour: '2-digit', minute: '2-digit', hour12: false }) + ' SAST';
-  if (!document.hidden) checkFreshForecast(false);
+  if (check && !document.hidden) checkFreshForecast(false);
+}
+// The clock shows minutes, so it ticks once a minute, on the minute, and rests while the app is hidden.
+let clockTimer = 0;
+function scheduleClock() {
+  clearTimeout(clockTimer);
+  if (document.hidden) return;
+  clockTimer = setTimeout(() => { updateClock(); scheduleClock(); }, 60050 - Date.now() % 60000);
 }
 
 // A forecast left open past midnight, or opened again after a while, moves on to today by itself.
@@ -798,7 +805,12 @@ function checkFreshForecast(onShow) {
   const old = onShow && lastFetch && Date.now() - lastFetch.at > 3600000;
   if ((newDay || old) && loadedSel && lastFetch) load({ reload: true });
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) checkFreshForecast(true); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { clearTimeout(clockTimer); return; }
+  updateClock(false);
+  checkFreshForecast(true);
+  scheduleClock();
+});
 
 /* ---------- tabs ---------- */
 const TABS = ['forecast', 'map', 'log', 'settings'];
@@ -819,12 +831,14 @@ function showTab(name) {
     panel.querySelectorAll('.block').forEach(el => el.classList.add('shown'));
   }
   if (from !== name) window.scrollTo(0, tabScroll[name] || 0);
-  if (name === 'map' && map) {
-    setTimeout(() => {
+  if (name === 'map') {
+    // The map and its libraries load the first time this tab opens.
+    ensureMap().then(() => setTimeout(() => {
+      if (!map || currentTab() !== 'map') return;
       map.invalidateSize();
       if (!mapShown && selected) { map.setView([selected.lat, selected.lon], selected.kind === 'free' ? 9 : 8); }
       mapShown = true;
-    }, 60);
+    }, 60)).catch(() => {});
   }
 }
 TABS.forEach((n, i) => {
@@ -1931,11 +1945,91 @@ function armDelete(btn, id) {
   setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = label; } }, 3500);
 }
 
+/* ---------- map libraries, loaded the first time the Map tab opens ----------
+ * Leaflet, MapLibre and the plugin that joins them are about 450 KB, so a visit that never opens
+ * the map does not download them. Every file is added with its integrity hash and crossorigin, so
+ * the browser refuses changed bytes exactly as it did for the old <script>/<link> tags. Keep these
+ * hashes in step with LIB_INTEGRITY in sw.js (tests/run-tests.mjs checks). */
+const MAP_LIBS = {
+  leafletCss: ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H'],
+  leaflet: ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH'],
+  glCss: ['https://unpkg.com/maplibre-gl@6.15.0/dist/maplibre-gl.css', 'sha384-S+OnE5M4U3Qc2nR0RgljGrVs06xqfRg8L7uFk/pOF5+sRuSDG4oKkqKZmFrx7w09'],
+  // MapLibre 6 is an ES module. The modulepreload checks its hash; maplibre-loader.js then imports
+  // that checked copy, so the loader is only added once the preload has loaded.
+  gl: ['https://unpkg.com/maplibre-gl@6.15.0/dist/maplibre-gl.mjs', 'sha384-f3IomKpQJ9QgLFg9JJeeIXKzhYFCZFLXDs4FbQLY13Y1uiaEctrT8RHbumCfpsAc'],
+  glLeaflet: ['https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js', 'sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS']
+};
+const mapLibLoads = {};
+// Adds one <script> or <link> and settles when it has loaded. A failed file is removed and
+// forgotten, so the next try fetches it again.
+function addMapLib(tag, attrs) {
+  const key = attrs.href || attrs.src;
+  if (mapLibLoads[key]) return mapLibLoads[key];
+  mapLibLoads[key] = new Promise((resolve, reject) => {
+    const el = document.createElement(tag);
+    if (tag === 'script') el.async = false;
+    // integrity and crossorigin go on before src/href, so the very first request is checked.
+    Object.keys(attrs).forEach(k => el.setAttribute(k, attrs[k]));
+    el.addEventListener('load', () => resolve(el));
+    el.addEventListener('error', () => { el.remove(); delete mapLibLoads[key]; reject(new Error('BassCast: could not load ' + key)); });
+    document.head.appendChild(el);
+  });
+  return mapLibLoads[key];
+}
+const cdnCss = ([href, integrity]) => addMapLib('link', { rel: 'stylesheet', integrity, crossorigin: 'anonymous', href });
+const cdnJs = ([src, integrity]) => addMapLib('script', { integrity, crossorigin: 'anonymous', src });
+// Resolves once Leaflet (required) is ready. The vector map (MapLibre) is optional: if any of its
+// files fail, initMap shows the Esri street map instead, as before.
+function loadMapLibs() {
+  const leaflet = Promise.all([cdnCss(MAP_LIBS.leafletCss), cdnJs(MAP_LIBS.leaflet)]);
+  const gl = window.maplibregl ? Promise.resolve() : Promise.all([
+    leaflet,
+    cdnCss(MAP_LIBS.glCss),
+    addMapLib('link', { rel: 'modulepreload', integrity: MAP_LIBS.gl[1], crossorigin: 'anonymous', href: MAP_LIBS.gl[0] })
+  ]).then(() => addMapLib('script', { type: 'module', src: 'maplibre-loader.js?v=' + APP_VERSION }))
+    .then(() => { if (!window.maplibregl) throw new Error('BassCast: MapLibre did not start'); return cdnJs(MAP_LIBS.glLeaflet); })
+    .catch(e => console.warn('BassCast: vector map unavailable, the street map will be used.', e));
+  return Promise.all([leaflet, gl]);
+}
+
+// A quiet note inside the map box while the libraries load, or a plain message if they cannot.
+function mapNote(state) {
+  const box = $('map');
+  let n = $('mapNote');
+  if (!state) { if (n) n.remove(); box.removeAttribute('aria-busy'); return; }
+  if (!n) { n = document.createElement('div'); n.id = 'mapNote'; n.className = 'mapnote'; n.setAttribute('role', 'status'); box.appendChild(n); }
+  box.setAttribute('aria-busy', String(state === 'loading'));
+  n.dataset.state = state;
+  if (state === 'loading') { n.innerHTML = '<span class="mapnote-dot" aria-hidden="true"></span><span>Loading the map\u2026</span>'; return; }
+  n.innerHTML = '<p><strong>The map needs a connection the first time you open it.</strong></p>' +
+    '<p>Connect and try again. You can still pick a dam from the spot menu, or enter coordinates below.</p>' +
+    '<button class="btn ghost" type="button">Try again</button>';
+  n.querySelector('button').addEventListener('click', () => { if (currentTab() === 'map') showTab('map'); else ensureMap().catch(() => {}); });
+}
+
+let mapStart = null;
+// Loads the libraries and builds the map once. Safe to call again; a failed load can be retried.
+function ensureMap() {
+  if (map) return Promise.resolve(map);
+  if (mapStart) return mapStart;
+  mapNote('loading');
+  mapStart = loadMapLibs().then(() => {
+    mapNote('');
+    initMap();
+    mapGestures();
+    // A new pin chosen before the map existed (coordinates or location) gets its marker now.
+    if (selected && selected.kind === 'free' && !$('spotForm').hidden) showTempPin(selected.lat, selected.lon);
+    return map;
+  }, err => {
+    mapStart = null;
+    mapNote('error');
+    throw err;
+  });
+  return mapStart;
+}
+
 function initMap() {
-  if (typeof L === 'undefined') {
-    $('map').innerHTML = '<p style="padding:16px">The map could not load. Check your connection and refresh. You can still pick a dam from the menu, or enter coordinates below to save a spot.</p>';
-    return;
-  }
+  if (map || typeof L === 'undefined') return;
   try {
   map = L.map('map').setView([-30.5, 25.5], 5);
   // Free layers from Esri's public tile service. No account or API key is needed, and it
@@ -2756,13 +2850,11 @@ function mapGestures() {
 $('resultDate').value = localISODate(new Date());
 $('forecastDay').value = localISODate(new Date());
 updateClock();
-setInterval(updateClock, 1000);
+scheduleClock();
 buildGauge();
 spots = loadSpots();
 renderSpotSelect();
 renderMySpots();
-initMap();
-mapGestures();
 renderLogs();
 
 /* ---------- progressive disclosure ---------- */

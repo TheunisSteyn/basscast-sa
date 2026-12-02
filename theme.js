@@ -8,3 +8,12 @@
     if (s.motion === true) document.documentElement.classList.add('reduce-motion');
   } catch (e) {}
 })();
+
+/* Fonts: index.html loads the Google Fonts sheet as media="print" so it never holds up the first
+   paint. Switch it on for the screen once it has loaded (an inline onload would break the CSP). */
+(function () {
+  var f = document.getElementById('fontCss');
+  if (!f) return;
+  var on = function () { f.media = 'all'; };
+  if (f.sheet) on(); else { f.addEventListener('load', on); f.addEventListener('error', on); }
+})();

@@ -1,8 +1,11 @@
 /* BassCast SA service worker
  *
  * What it does
- *  - Pre-caches the app shell (page, PWA files, icons, offline page) and the pinned map libraries,
- *    so the app opens and the saved forecast, spots, notes and log still work offline.
+ *  - Pre-caches the app shell (page, PWA files, icons, offline page), so the app opens and the saved
+ *    forecast, spots, notes and log still work offline.
+ *  - The pinned map libraries are not downloaded at install: the page only loads them the first time
+ *    the Map tab opens, and they are cached then (integrity-checked), so the map works offline after
+ *    one online visit. Libraries an older release already cached are carried over on install.
  *  - The page's own scripts and styles carry a release tag (app.js?v=2026.12.02 in index.html). They are matched by their
  *    exact URL and served cache first, so a page only ever runs the files of its own release.
  *  - The app page is served from the cache straight away and refreshed in the background. The cached
@@ -49,9 +52,9 @@ const SHELL = [
 // browser's normal cache, which the versioned URLs make safe and which avoids downloading twice.
 const REVALIDATE = new Set([PAGE, OFFLINE]);
 
-// Version-pinned libraries the page loads. They never change at these URLs, so caching is safe,
-// and without them the app's scripts cannot start offline. The hashes match the integrity
-// attributes in index.html; keep the two in step if a library version ever changes.
+// Version-pinned libraries the map loads (app.js MAP_LIBS adds them on first Map open). They never
+// change at these URLs, so caching is safe. The hashes match MAP_LIBS in app.js and the worker hash
+// in maplibre-loader.js; keep them in step if a library version ever changes.
 const LIB_INTEGRITY = {
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css': 'sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js': 'sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH',
@@ -90,13 +93,18 @@ self.addEventListener('install', event => {
       if (REVALIDATE.has(u) && !pageMatches(await res.clone().text())) throw new Error('BassCast: ' + u + ' is not release ' + ASSET_V);
       await shell.put(u, res);
     }));
-    // Libraries are best effort: one CDN hiccup should not block the install.
+    // Map libraries are fetched only when the map is first opened, never here. Copies an older
+    // release already holds are moved across (no download), so the map keeps working offline.
     const runtime = await caches.open(RUNTIME_CACHE);
+    const older = (await caches.keys()).filter(n => n.startsWith('basscast-runtime-') && n !== RUNTIME_CACHE);
     await Promise.all(LIBS.map(async url => {
       try {
-        const res = await fetch(url, { mode: 'cors', credentials: 'omit', integrity: LIB_INTEGRITY[url] });
-        if (res.ok) await runtime.put(url, res);
-      } catch (e) { /* fetched again on first online use */ }
+        if (await runtime.match(url)) return;
+        for (const n of older) {
+          const res = await (await caches.open(n)).match(url);
+          if (res && res.ok) { await runtime.put(url, res); return; }
+        }
+      } catch (e) { /* fetched again on the next online map visit */ }
     }));
     // From this release on, an open page asks before switching (pwa.js "Reload"), so the new worker
     // waits. Pages from v6 and older have no such prompt, so for them it takes over straight away.

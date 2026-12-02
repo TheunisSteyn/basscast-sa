@@ -201,7 +201,7 @@ Already present in the original and not changed: on a 375 px screen the Refresh 
 4. On a phone that has the app installed, open it twice. The first open may still show the previous version; the second runs the new one.
 5. **Future releases:** change `VERSION` in `sw.js` whenever any cached file changes, and run the tests.
    - If you add a new external service, add its address to the CSP or the browser will block it.
-   - If you change a library version, update its `integrity` in `index.html` **and** `LIB_INTEGRITY` in `sw.js`. The tests check that they match.
+   - If you change a library version, update its `integrity` in `MAP_LIBS` in `app.js` (the map libraries load on first Map open since December 2026, each with its hash) **and** `LIB_INTEGRITY` in `sw.js`. The tests check that they match.
 
 ## 7. Rollback
 

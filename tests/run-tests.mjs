@@ -167,31 +167,58 @@ await test('Content-Security-Policy comes before every script and stylesheet', (
   assert.ok(/object-src 'none'/.test(policy) && /base-uri 'self'/.test(policy), 'object-src and base-uri locked down');
   for (const host of ['https://api.open-meteo.com', 'https://tiles.openfreemap.org', 'https://server.arcgisonline.com']) assert.ok(policy.includes(host), 'CSP is missing ' + host);
 });
+// The map libraries are loaded by app.js on first Map open (MAP_LIBS), not by tags in index.html.
+const mapLibs = (() => {
+  const block = appSrc.match(/const MAP_LIBS = \{([\s\S]*?)\n\};/);
+  return block ? Object.fromEntries([...block[1].matchAll(/(\w+): \['(https:\/\/[^']+)', '([^']+)'\]/g)].map(m => [m[1], { url: m[2], sri: m[3] }])) : {};
+})();
 await test('every CDN file has integrity, and the hashes match sw.js', () => {
-  const tags = [...html.matchAll(/<(script|link)[^>]+(?:src|href)="(https:\/\/unpkg\.com\/[^"]+)"[^>]*>/g)];
-  assert.equal(tags.length, 5, 'expected 5 unpkg files');
-  for (const t of tags) {
-    const m = t[0].match(/integrity="(sha384-[^"]+)"/);
-    assert.ok(m, 'no integrity on ' + t[2]);
-    assert.ok(/crossorigin/.test(t[0]), 'integrity needs crossorigin on ' + t[2]);
-    assert.ok(sw.includes(`'${t[2]}': '${m[1]}'`), 'sw.js LIB_INTEGRITY does not match ' + t[2]);
+  // index.html itself loads nothing from unpkg any more; app.js adds the map libraries on demand.
+  assert.equal((html.match(/<(script|link)[^>]+(?:src|href)="https:\/\/unpkg\.com\//g) || []).length, 0, 'index.html should not load unpkg files directly (they load on first Map open)');
+  const libs = Object.values(mapLibs);
+  assert.equal(libs.length, 5, 'expected 5 unpkg files in MAP_LIBS in app.js');
+  for (const l of libs) {
+    assert.ok(/^https:\/\/unpkg\.com\//.test(l.url), 'unexpected library host ' + l.url);
+    assert.ok(/^sha384-[A-Za-z0-9+/]{64}$/.test(l.sri), 'no sha384 integrity for ' + l.url);
+    assert.ok(sw.includes(`'${l.url}': '${l.sri}'`), 'sw.js LIB_INTEGRITY does not match ' + l.url);
   }
+  // No unpkg file may be referenced outside MAP_LIBS (it would load without a hash).
+  const outside = appSrc.replace(/const MAP_LIBS = \{[\s\S]*?\n\};/, '');
+  assert.ok(!/unpkg\.com/.test(outside), 'app.js references unpkg outside MAP_LIBS');
+  // Every element added for a library carries integrity and crossorigin, set before src/href.
+  assert.ok(/const cdnCss = \(\[href, integrity\]\) => addMapLib\('link', \{ rel: 'stylesheet', integrity, crossorigin: 'anonymous', href \}\)/.test(appSrc), 'stylesheets must be added with integrity and crossorigin');
+  assert.ok(/const cdnJs = \(\[src, integrity\]\) => addMapLib\('script', \{ integrity, crossorigin: 'anonymous', src \}\)/.test(appSrc), 'scripts must be added with integrity and crossorigin');
+  const fn = appSrc.match(/function loadMapLibs\(\) \{([\s\S]*?)\n\}/)[1];
+  const used = [...fn.matchAll(/MAP_LIBS\.(\w+)/g)].map(m => m[1]);
+  for (const k of Object.keys(mapLibs)) assert.ok(used.includes(k), 'loadMapLibs never loads ' + k);
+  assert.ok(!/addMapLib\('(script|link)', \{ (?!.*integrity)/.test(fn.replace(/addMapLib\('script', \{ type: 'module', src: 'maplibre-loader\.js[^)]*\)/, '')), 'every CDN file in loadMapLibs needs integrity');
 });
 await test('maplibre-loader.js imports the preloaded file and checks the worker hash from sw.js', () => {
   const loader = read('maplibre-loader.js');
   const imp = loader.match(/^import \* as maplibregl from '(https:\/\/unpkg\.com\/[^']+)';$/m);
   assert.ok(imp, 'loader import not found');
-  assert.ok(new RegExp(`<link rel="modulepreload" href="${imp[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" integrity="sha384-`).test(html),
-    'the import must have a modulepreload with integrity in index.html, or its hash is never checked');
+  assert.equal(mapLibs.gl && mapLibs.gl.url, imp[1], 'MAP_LIBS.gl must be the file the loader imports');
+  const fn = appSrc.match(/function loadMapLibs\(\) \{([\s\S]*?)\n\}/)[1];
+  // The import is only hash-checked because a modulepreload with integrity fetched it first, so the
+  // loader module must be added only after that preload has loaded.
+  const pre = fn.indexOf("addMapLib('link', { rel: 'modulepreload', integrity: MAP_LIBS.gl[1], crossorigin: 'anonymous', href: MAP_LIBS.gl[0] })");
+  const mod = fn.indexOf("addMapLib('script', { type: 'module', src: 'maplibre-loader.js?v=' + APP_VERSION })");
+  assert.ok(pre > 0 && mod > pre, 'loader module must come after the modulepreload with integrity');
+  assert.ok(/\]\)\.then\(\(\) => addMapLib\('script', \{ type: 'module'/.test(fn), 'loader module must wait for the preload to load');
+  // The plugin reads the global maplibregl as it loads, so it is added after the loader has run.
+  assert.ok(fn.indexOf('cdnJs(MAP_LIBS.glLeaflet)') > mod, 'plugin must be added after the loader has run');
   const worker = loader.match(/const WORKER = '([^']+)'/)[1], hash = loader.match(/const WORKER_INTEGRITY = '([^']+)'/)[1];
   assert.ok(sw.includes(`'${worker}': '${hash}'`), 'sw.js LIB_INTEGRITY does not match the worker in maplibre-loader.js');
   const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.ok(/connect-src[^;]*/.exec(policy)[0].split(' ').includes(worker), 'CSP connect-src must allow the worker file');
   assert.ok(/worker-src[^;]*\bblob:/.test(policy), 'CSP worker-src must allow blob: for the MapLibre worker');
-  const order = ['src="maplibre-loader.js', 'leaflet-maplibre-gl.js"', 'src="app.js'].map(s => html.indexOf(s));
-  assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'loader, plugin and app.js must come in that order');
-  assert.ok(/<script type="module" src="maplibre-loader\.js(\?v=[^"]+)?">/.test(html), 'loader must be a module script');
-  assert.ok(/leaflet-maplibre-gl\.js"[^>]*\bdefer\b/.test(html) && /src="app\.js(\?v=[^"]+)?" defer/.test(html), 'plugin and app.js must be deferred so they run after the loader');
+  // Every library folder must be allowed by script-src or style-src, or the browser blocks it.
+  const dir = u => u.replace(/^(https:\/\/unpkg\.com\/(?:@[^/]+\/)?[^/]+\/).*$/, '$1');
+  for (const l of Object.values(mapLibs)) {
+    const kind = /\.css$/.test(l.url) ? 'style-src' : 'script-src';
+    assert.ok(new RegExp(kind + '[^;]*').exec(policy)[0].split(' ').includes(dir(l.url)), `CSP ${kind} must allow ${dir(l.url)}`);
+  }
+  assert.ok(/'\.\/maplibre-loader\.js\?v=/.test(sw), 'sw.js must pre-cache maplibre-loader.js so the map works offline');
 });
 await test('every local file the page needs is pre-cached by the service worker, and exists', () => {
   const shell = [...sw.matchAll(/'\.\/([^']*)'/g)].map(m => m[1]).filter(Boolean);
@@ -216,7 +243,7 @@ await test('own scripts and styles are versioned with APP_VERSION, and sw.js is 
   }
   // Every own script and stylesheet the pages load is versioned, so the worker can match it exactly.
   const own = [...(html + off).matchAll(/<(?:script[^>]*\bsrc|link[^>]*rel="stylesheet"[^>]*\bhref)="(?!https?:)([^"]+)"/g)].map(m => m[1]);
-  assert.ok(own.length >= 7, 'expected the own scripts and styles');
+  assert.ok(own.length >= 6, 'expected the own scripts and styles');
   for (const f of own) assert.ok(f.endsWith('?v=' + appV), f + ' is not versioned with ?v=' + appV);
   assert.ok(!/ignoreSearch/.test(sw), 'sw.js must match own files by exact URL (no ignoreSearch)');
   assert.ok(!/cache:\s*'reload'/.test(sw), 'sw.js install must not bypass the browser cache');

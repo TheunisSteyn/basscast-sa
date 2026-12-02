@@ -1,11 +1,11 @@
 /* Loads MapLibre GL JS 6 for the vector "Map" layer.
  *
  * MapLibre 6 only ships as an ES module, but the Leaflet plugin and app.js are classic scripts
- * that expect a global `maplibregl`. This module runs before them (they are `defer` and come
- * after it in index.html, and the browser runs them in that order), so it sets the global first.
+ * that expect a global `maplibregl`. app.js (loadMapLibs) adds this module the first time the Map
+ * tab opens, and adds the plugin only after this has run, so the global is set first.
  *
- * Integrity: the import below is checked by the <link rel="modulepreload" integrity> in
- * index.html, which fetches the same URL first. MapLibre would load its worker from unpkg without
+ * Integrity: the import below is checked by the <link rel="modulepreload" integrity> that app.js
+ * adds for the same URL, and app.js adds this module only after that preload has loaded. MapLibre would load its worker from unpkg without
  * any check, so the worker is fetched here with its hash and handed over as a local blob instead.
  * Keep both hashes in step with LIB_INTEGRITY in sw.js.
  *
