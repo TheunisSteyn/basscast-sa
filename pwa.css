@@ -47,10 +47,10 @@ html.dark .installcard{background:rgba(16,36,43,.97);border-color:rgba(255,255,2
 }
 html.is-offline .mapoffline{display:block}
 
-/* New release ready (pwa.js). Above the install card, below the toast. */
+/* New release ready (pwa.js). Above the install card, below sheets and the toast. */
 .updatebar{
   position:fixed;left:12px;right:12px;margin-inline:auto;width:max-content;max-width:calc(100vw - 24px);
-  bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:1050;
+  bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:950; /* above the install card (900), below sheets (1000) */
   display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:14px;
   background:#12262E;color:#EDF1EF;border:1px solid rgba(227,167,47,.45);
   box-shadow:var(--shadow-lift,0 24px 48px -16px rgba(18,38,46,.28));font:600 .9rem/1.3 var(--body,system-ui,sans-serif)
@@ -60,3 +60,6 @@ html.is-offline .mapoffline{display:block}
 .updatebar .updatego:focus-visible{outline:3px solid #EDF1EF;outline-offset:2px}
 .updatebar .updatego:disabled{opacity:.7;cursor:default}
 @media (max-width:720px){.updatebar{bottom:calc(var(--nav-h,64px) + env(safe-area-inset-bottom,0px) + 12px)}}
+/* While the bar shows, the toast sits above it instead of on it. */
+html.has-update .toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+@media (max-width:720px){html.has-update .toast{bottom:calc(var(--nav-h,64px) + env(safe-area-inset-bottom,0px) + 86px)}}

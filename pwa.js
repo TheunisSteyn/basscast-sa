@@ -33,12 +33,12 @@
       navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
         .then(function (reg) {
           // A new release waits until the user says so, so the open page never mixes with newer files.
-          if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+          if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg, reg.waiting);
           reg.addEventListener('updatefound', function () {
             var w = reg.installing;
             if (!w) return;
             w.addEventListener('statechange', function () {
-              if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w);
+              if (w.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(reg, w);
             });
           });
           // An app left open for days should still pick up new releases.
@@ -50,8 +50,10 @@
     });
 
     // Reload only when the user asked for the new version (not when the first install takes over).
+    // A worker that took over by itself (replacing v6 or older) makes the offer stale: hide it.
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (updateAsked) reloadOnce();
+      else hideUpdate();
     });
   }
 
@@ -64,6 +66,19 @@
     reloading = true;
     location.reload();
   }
+  // Only offer a worker that is really waiting. One replacing v6 or older takes over by itself,
+  // and that old page may still have the old pwa.css, so it must not show the bar.
+  function offerUpdate(reg, worker) {
+    setTimeout(function () {
+      if (reg.waiting === worker && worker.state === 'installed') showUpdate(worker);
+    }, 1000);
+  }
+
+  function hideUpdate() {
+    if (updateBar) updateBar.hidden = true;
+    document.documentElement.classList.remove('has-update');
+  }
+
   function showUpdate(worker) {
     if (!updateBar) {
       updateBar = document.createElement('div');
@@ -95,7 +110,9 @@
       worker.postMessage('SKIP_WAITING');
       done();
     };
+    hideCard(); // the install card would sit under the bar's button
     updateBar.hidden = false;
+    document.documentElement.classList.add('has-update');
   }
 
   /* ---------------- installed-state detection ---------------- */
@@ -232,6 +249,7 @@
 
   function showCard() {
     if (!card || shownThisLoad || isInstalled()) return;
+    if (updateBar && !updateBar.hidden) return; // the update offer comes first
     shownThisLoad = true;
     helpOpen = false;
     help.hidden = true;

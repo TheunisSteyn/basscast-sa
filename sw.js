@@ -226,7 +226,8 @@ async function staleWhileRevalidate(req, cacheName) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(req);
   const fresh = fetch(req).then(res => {
-    if (res && res.ok) cache.put(req, res.clone());
+    // Only whole answers: a 206 (Range) response cannot be stored and would reject.
+    if (res && res.status === 200) cache.put(req, res.clone()).catch(() => {});
     return res;
   }).catch(() => null);
   if (cached) { fresh.catch(() => {}); return cached; }
