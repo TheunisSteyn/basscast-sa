@@ -1435,6 +1435,7 @@ let lastFetch = null;
 // Each load gets a number. If you switch spots while a forecast is still on its way, the older
 // answer is dropped when it arrives, so it can never be drawn under the newer spot's name.
 let loadSeq = 0;
+let loadingSel = null; // spot a fetch is in flight for, so a second tap does not fetch it twice
 // A saved forecast whose last day is before today has nothing left to show for today.
 function forecastOutOfDate(data, today) {
   const t = data && data.daily && data.daily.time;
@@ -1448,6 +1449,7 @@ async function load(opts) {
   const btn = $('load');
   const again = !!(opts && (opts.reuse === true || opts.reload === true) && loadedSel && lastFetch);
   const sel = again ? loadedSel : selected;
+  loadingSel = sel;
   btn.disabled = true;
   setStatus('Reading the conditions at ' + (sel ? sel.name : chosenName) + '\u2026', false, 'loading');
   try {
@@ -1605,7 +1607,7 @@ async function load(opts) {
     console.error('BassCast load error:', e);
     setStatus(e && e.message ? e.message : 'Something went wrong loading the forecast.', true);
   } finally {
-    if (seq === loadSeq) btn.disabled = false;
+    if (seq === loadSeq) { btn.disabled = false; loadingSel = null; }
   }
 }
 
@@ -2058,7 +2060,7 @@ $('mySpots').addEventListener('submit', e => {
 $('useMapLocation').addEventListener('click', () => {
   if (!selected) return;
   showTab('forecast');
-  if (loadedSel !== selected) load();
+  if (loadedSel !== selected && loadingSel !== selected) load();
 });
 
 $('applyCoords').addEventListener('click', () => {
@@ -2101,7 +2103,7 @@ $('water').addEventListener('change', () => {
   onWaterChange(true);
 });
 
-$('load').addEventListener('click', () => load(loadedSel ? { reload: true } : undefined));
+$('load').addEventListener('click', () => load(loadedSel && loadedSel === selected ? { reload: true } : undefined));
 
 /* ---------- catch log ---------- */
 function logs() {
@@ -2127,7 +2129,7 @@ function catchCount(v) { return Math.min(9999, Math.max(0, Math.round(Number(v))
 function updateLogForecast() {
   const d = $('resultDate').value;
   const info = dayInfo[d];
-  $('logForecast').textContent = info && !logMatchesLoaded($('logSpot').value)
+  $('logForecast').textContent = info && loadedSel && !logMatchesLoaded($('logSpot').value)
     ? `The forecast on screen is for ${loadedSel.name}. Sessions at other spots are saved without a score.`
     : info
     ? `Forecast for ${d}: score ${info.avg}, ${info.window ? 'best window ' + info.window : 'best hour ' + info.best}. It will be saved with this session.`
