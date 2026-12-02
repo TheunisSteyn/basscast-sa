@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 
 /* ---------- settings (stored on this device) ---------- */
-const APP_VERSION = '2026.10.28';
+const APP_VERSION = '2026.12.02';
 const SETTINGS_KEY = 'basscastSettings';
 const SETTING_CHOICES = {
   wind: ['kmh', 'kn', 'ms'],

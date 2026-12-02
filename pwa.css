@@ -46,3 +46,17 @@ html.dark .installcard{background:rgba(16,36,43,.97);border-color:rgba(255,255,2
   color:var(--ink);font-size:.86rem;line-height:1.4
 }
 html.is-offline .mapoffline{display:block}
+
+/* New release ready (pwa.js). Above the install card, below the toast. */
+.updatebar{
+  position:fixed;left:12px;right:12px;margin-inline:auto;width:max-content;max-width:calc(100vw - 24px);
+  bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:1050;
+  display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:14px;
+  background:#12262E;color:#EDF1EF;border:1px solid rgba(227,167,47,.45);
+  box-shadow:var(--shadow-lift,0 24px 48px -16px rgba(18,38,46,.28));font:600 .9rem/1.3 var(--body,system-ui,sans-serif)
+}
+.updatebar[hidden]{display:none}
+.updatebar .updatego{min-height:44px;padding:0 16px;border:0;border-radius:10px;background:#E3A72F;color:#12262E;font:700 .95rem var(--body,system-ui,sans-serif);cursor:pointer;flex:none}
+.updatebar .updatego:focus-visible{outline:3px solid #EDF1EF;outline-offset:2px}
+.updatebar .updatego:disabled{opacity:.7;cursor:default}
+@media (max-width:720px){.updatebar{bottom:calc(var(--nav-h,64px) + env(safe-area-inset-bottom,0px) + 12px)}}

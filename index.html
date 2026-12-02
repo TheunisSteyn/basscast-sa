@@ -22,7 +22,7 @@
 <meta name="apple-mobile-web-app-title" content="BassCast">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="application-name" content="BassCast SA">
-<link rel="stylesheet" href="pwa.css">
+<link rel="stylesheet" href="pwa.css?v=2026.12.02">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
@@ -32,7 +32,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.15.0/dist/maplibre-gl.css" integrity="sha384-S+OnE5M4U3Qc2nR0RgljGrVs06xqfRg8L7uFk/pOF5+sRuSDG4oKkqKZmFrx7w09" crossorigin=""/>
 <!-- MapLibre 6 is an ES module. maplibre-loader.js imports it; this preload is what checks its hash. -->
 <link rel="modulepreload" href="https://unpkg.com/maplibre-gl@6.15.0/dist/maplibre-gl.mjs" integrity="sha384-f3IomKpQJ9QgLFg9JJeeIXKzhYFCZFLXDs4FbQLY13Y1uiaEctrT8RHbumCfpsAc" crossorigin=""/>
-<script src="theme.js"></script>
+<script src="theme.js?v=2026.12.02"></script>
 <style>
 :root{
   --mist:#EDF1EF;
@@ -1663,10 +1663,10 @@ html.dark .ctiles>li.ctile.open{background:rgba(79,163,181,.08)}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
 <!-- Order matters: the module sets the global maplibregl, then the deferred scripts below run in
      this order once the page is parsed. The plugin reads maplibregl as it loads. -->
-<script type="module" src="maplibre-loader.js"></script>
+<script type="module" src="maplibre-loader.js?v=2026.12.02"></script>
 <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js" integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin="" defer></script>
-<script src="app.js" defer></script>
-<script src="effects.js" defer></script>
+<script src="app.js?v=2026.12.02" defer></script>
+<script src="effects.js?v=2026.12.02" defer></script>
 
 <!-- Install prompt: shown by pwa.js once per page load when BassCast is not installed. -->
 <section class="installcard" id="installCard" role="region" aria-labelledby="installTitle" hidden>
@@ -1688,6 +1688,6 @@ html.dark .ctiles>li.ctile.open{background:rgba(79,163,181,.08)}
     <button class="btn ghost" id="installLater" type="button">Not now</button>
   </div>
 </section>
-<script src="pwa.js" defer></script>
+<script src="pwa.js?v=2026.12.02" defer></script>
 </body>
 </html>

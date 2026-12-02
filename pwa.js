@@ -32,6 +32,15 @@
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
         .then(function (reg) {
+          // A new release waits until the user says so, so the open page never mixes with newer files.
+          if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+          reg.addEventListener('updatefound', function () {
+            var w = reg.installing;
+            if (!w) return;
+            w.addEventListener('statechange', function () {
+              if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w);
+            });
+          });
           // An app left open for days should still pick up new releases.
           document.addEventListener('visibilitychange', function () {
             if (document.visibilityState === 'visible') reg.update().catch(function () {});
@@ -39,6 +48,54 @@
         })
         .catch(function (err) { console.warn('BassCast: service worker not registered', err); });
     });
+
+    // Reload only when the user asked for the new version (not when the first install takes over).
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (updateAsked) reloadOnce();
+    });
+  }
+
+  /* ---------------- update ready ---------------- */
+  var updateBar = null;
+  var updateAsked = false;
+  var reloading = false;
+  function reloadOnce() {
+    if (reloading) return;
+    reloading = true;
+    location.reload();
+  }
+  function showUpdate(worker) {
+    if (!updateBar) {
+      updateBar = document.createElement('div');
+      updateBar.className = 'updatebar';
+      updateBar.id = 'updateBar';
+      updateBar.setAttribute('role', 'status');
+      var msg = document.createElement('span');
+      msg.textContent = 'A new version of BassCast is ready.';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'updatego';
+      btn.id = 'updateGo';
+      btn.textContent = 'Reload';
+      updateBar.appendChild(msg);
+      updateBar.appendChild(btn);
+      document.body.appendChild(updateBar);
+    }
+    var go = updateBar.querySelector('button');
+    go.disabled = false;
+    go.onclick = function () {
+      updateAsked = true;
+      go.disabled = true;
+      // Reload once the new version has taken over (it may first wait for a slow request to finish).
+      // Reloading earlier would bring back the old page under the new worker.
+      var done = function () {
+        if (worker.state === 'activated' || worker.state === 'redundant') reloadOnce();
+      };
+      worker.addEventListener('statechange', done);
+      worker.postMessage('SKIP_WAITING');
+      done();
+    };
+    updateBar.hidden = false;
   }
 
   /* ---------------- installed-state detection ---------------- */

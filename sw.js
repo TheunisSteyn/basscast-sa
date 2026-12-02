@@ -3,42 +3,51 @@
  * What it does
  *  - Pre-caches the app shell (page, PWA files, icons, offline page) and the pinned map libraries,
  *    so the app opens and the saved forecast, spots, notes and log still work offline.
- *  - Pages and the app's own scripts: network first (fresh deploys always win when online), cached
- *    copy if the network is slow or down, offline page as the last resort. Scripts follow the page
- *    so a new page is never run with an old copy of app.js.
+ *  - The page's own scripts and styles carry a release tag (app.js?v=2026.12.02 in index.html). They are matched by their
+ *    exact URL and served cache first, so a page only ever runs the files of its own release.
+ *  - The app page is served from the cache straight away and refreshed in the background. The cached
+ *    page always belongs to this worker's release: a page from a newer release is never stored here;
+ *    the browser finds the newer sw.js, installs it, and pwa.js offers "Reload" once it is ready.
  *  - Libraries are checked against the same integrity hashes as the page, so a tampered CDN file
  *    is never saved into the cache.
  *  - Never touches live data: Open-Meteo weather and map tiles go straight to the network.
  *    The app keeps its own last forecast and labels it "Offline, last updated ..." itself.
  *
- * Releasing a new version: bump VERSION below whenever any cached file changes.
+ * Releasing a new version: set APP_VERSION in app.js, every ?v= in index.html and offline.html,
+ * ASSET_V and the ?v= in SHELL below to the same value, and VERSION to the same date.
+ * tests/run-tests.mjs checks that they all agree.
  */
-const VERSION = 'v6-2026-10-28';
+const ASSET_V = '2026.12.02';
+const VERSION = 'v7-2026-12-02';
 const SHELL_CACHE = 'basscast-shell-' + VERSION;
 const RUNTIME_CACHE = 'basscast-runtime-' + VERSION;
 
 // Relative to this file, so it works under /basscast-sa/ on GitHub Pages.
+// The app page is cached once, under the scope root ('./', the start_url and the address people share);
+// requests for index.html are answered with the same copy. The two 512px icons are only used by the browser when installing, so they are not pre-cached.
+const PAGE = './';
+const OFFLINE = './offline.html';
 const SHELL = [
-  './',
-  './index.html',
+  PAGE,
   './offline.html',
-  './offline.js',
+  './offline.js?v=2026.12.02',
   './manifest.webmanifest',
-  './theme.js',
-  './app.js',
-  './maplibre-loader.js',
-  './effects.js',
-  './pwa.js',
-  './pwa.css',
+  './theme.js?v=2026.12.02',
+  './app.js?v=2026.12.02',
+  './maplibre-loader.js?v=2026.12.02',
+  './effects.js?v=2026.12.02',
+  './pwa.js?v=2026.12.02',
+  './pwa.css?v=2026.12.02',
   './icons/icon.svg',
   './icons/favicon.svg',
   './icons/favicon-32.png',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-192.png',
-  './icons/icon-maskable-512.png'
+  './icons/icon-maskable-192.png'
 ];
+// Pages are revalidated with the server (a cheap 304 when unchanged); everything else uses the
+// browser's normal cache, which the versioned URLs make safe and which avoids downloading twice.
+const REVALIDATE = new Set([PAGE, OFFLINE]);
 
 // Version-pinned libraries the page loads. They never change at these URLs, so caching is safe,
 // and without them the app's scripts cannot start offline. The hashes match the integrity
@@ -62,13 +71,25 @@ const LIVE_HOSTS = [
   'tile.openstreetmap.org'
 ];
 
-const NAV_TIMEOUT_MS = 4000;
+const NET_TIMEOUT_MS = 4000;
+
+// True when every ?v= in a page matches this worker's release (and there is at least one).
+function pageMatches(text) {
+  const vs = [...text.matchAll(/[?]v=([^"'&\s>]+)/g)].map(m => m[1]);
+  return vs.length > 0 && vs.every(v => v === ASSET_V);
+}
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const shell = await caches.open(SHELL_CACHE);
     // The shell must cache completely, or this version does not install.
-    await shell.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })));
+    await Promise.all(SHELL.map(async u => {
+      const res = await fetch(new Request(u, REVALIDATE.has(u) ? { cache: 'no-cache' } : {}));
+      if (!res.ok) throw new Error('BassCast: could not cache ' + u);
+      // A page from another release (a stale server copy) would load files this worker does not have.
+      if (REVALIDATE.has(u) && !pageMatches(await res.clone().text())) throw new Error('BassCast: ' + u + ' is not release ' + ASSET_V);
+      await shell.put(u, res);
+    }));
     // Libraries are best effort: one CDN hiccup should not block the install.
     const runtime = await caches.open(RUNTIME_CACHE);
     await Promise.all(LIBS.map(async url => {
@@ -77,8 +98,10 @@ self.addEventListener('install', event => {
         if (res.ok) await runtime.put(url, res);
       } catch (e) { /* fetched again on first online use */ }
     }));
-    // Take over straight away so nobody is left on an old version.
-    await self.skipWaiting();
+    // From this release on, an open page asks before switching (pwa.js "Reload"), so the new worker
+    // waits. Pages from v6 and older have no such prompt, so for them it takes over straight away.
+    const names = await caches.keys();
+    if (names.some(n => /^basscast-shell-v[1-6]-/.test(n))) await self.skipWaiting();
   })());
 });
 
@@ -118,8 +141,10 @@ self.addEventListener('fetch', event => {
   }
 
   if (url.origin === self.location.origin) {
-    // Scripts must match the page that loads them, so they follow the network like the page does.
-    if (url.pathname.endsWith('.js')) event.respondWith(networkFirst(event, req, SHELL_CACHE));
+    // Versioned own files: exact URL, cache first. Each release's files live at their own URLs.
+    if (url.searchParams.has('v')) event.respondWith(versionedAsset(req, url));
+    // Anything else of ours that runs as code (none is expected) still follows the network.
+    else if (/\.(m?js|css)$/.test(url.pathname)) event.respondWith(networkFirst(event, req, SHELL_CACHE));
     else event.respondWith(staleWhileRevalidate(req, SHELL_CACHE));
     return;
   }
@@ -141,46 +166,65 @@ self.addEventListener('fetch', event => {
   // Everything else (other third parties) is not intercepted.
 });
 
+function isAppPage(url) {
+  const scopePath = new URL(self.registration.scope).pathname;
+  return url.pathname === scopePath || url.pathname === scopePath + 'index.html';
+}
+
 async function handleNavigation(event) {
   const cache = await caches.open(SHELL_CACHE);
-  const network = (async () => {
-    // 'no-cache' asks the server whether the page changed (a cheap 304 when it has not), so the page
-    // and its scripts always come from the same deploy. 'manual' keeps redirects as a navigation expects.
-    const res = await fetch(event.request.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' });
-    // Keep the newest page for offline use (only for the app page itself).
-    if (res && res.ok && res.type === 'basic') {
-      const path = new URL(event.request.url).pathname;
-      const scopePath = new URL(self.registration.scope).pathname;
-      if (path === scopePath || path === scopePath + 'index.html') {
-        cache.put('./index.html', res.clone());
-      }
-    }
-    return res;
-  })();
+  const url = new URL(event.request.url);
+  // 'no-cache' asks the server whether the page changed (a cheap 304 when it has not).
+  // 'manual' keeps redirects as a navigation expects.
+  const network = fetch(event.request.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' });
 
-  try {
-    // Wait for the network, but not forever on a weak signal.
-    return await promiseTimeout(network, NAV_TIMEOUT_MS);
-  } catch (e) {
-    const cached = await cache.match(event.request, { ignoreSearch: true })
-      || await cache.match('./index.html')
-      || await cache.match('./');
+  if (isAppPage(url)) {
+    const cached = await cache.match(PAGE);
+    // Keep the cached page fresh for next time, but only with a page from this worker's release.
+    // A newer page means a new sw.js is out: the browser installs it and pwa.js offers "Reload".
+    const refresh = network.then(async res => {
+      if (res && res.ok && res.type === 'basic' && pageMatches(await res.clone().text())) await cache.put(PAGE, res.clone());
+      return res;
+    });
     if (cached) {
-      // If the slow request does finish, it still refreshes the cache for next time.
-      event.waitUntil(network.catch(() => {}));
+      // Straight from the cache, so a weak signal at the dam never holds up the app. The refresh is
+      // only held open for a few seconds, so it never long delays a new version the user accepted.
+      event.waitUntil(promiseTimeout(refresh, NET_TIMEOUT_MS).catch(() => {}));
       return cached;
     }
-    try { return await network; } catch (err) {
-      return (await cache.match('./offline.html')) || new Response('BassCast SA is offline.', {
-        status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-      });
-    }
+    // First visit (nothing cached yet): wait for the network.
+    try { return await refresh; } catch (e) { return offlinePage(cache); }
+  }
+
+  // Any other page of the site: network, then a cached copy, then the offline page.
+  try { return await network; } catch (e) {
+    return (await cache.match(event.request)) || offlinePage(cache);
+  }
+}
+
+async function offlinePage(cache) {
+  return (await cache.match(OFFLINE)) || new Response('BassCast SA is offline.', {
+    status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+  });
+}
+
+async function versionedAsset(req, url) {
+  const cache = await caches.open(SHELL_CACHE);
+  const cached = await cache.match(req);
+  if (cached) return cached;
+  try {
+    const res = await fetch(req);
+    // Only this release's files are kept; another release's would never be asked for again.
+    if (res && res.ok && res.type === 'basic' && url.searchParams.get('v') === ASSET_V) await cache.put(req, res.clone());
+    return res;
+  } catch (e) {
+    return new Response('', { status: 504, statusText: 'Offline' });
   }
 }
 
 async function staleWhileRevalidate(req, cacheName) {
   const cache = await caches.open(cacheName);
-  const cached = await cache.match(req, { ignoreSearch: true });
+  const cached = await cache.match(req);
   const fresh = fetch(req).then(res => {
     if (res && res.ok) cache.put(req, res.clone());
     return res;
@@ -190,7 +234,7 @@ async function staleWhileRevalidate(req, cacheName) {
   return res || new Response('', { status: 504, statusText: 'Offline' });
 }
 
-// Own files that must stay in step with the page: network when it answers in time, else the cached copy.
+// Unversioned code of ours: network when it answers in time, else the cached copy (exact URL).
 async function networkFirst(event, req, cacheName) {
   const cache = await caches.open(cacheName);
   const network = fetch(new Request(req, { cache: 'no-cache' })).then(res => {
@@ -198,9 +242,9 @@ async function networkFirst(event, req, cacheName) {
     return res;
   });
   try {
-    return await promiseTimeout(network, NAV_TIMEOUT_MS);
+    return await promiseTimeout(network, NET_TIMEOUT_MS);
   } catch (e) {
-    const cached = await cache.match(req, { ignoreSearch: true });
+    const cached = await cache.match(req);
     if (cached) { event.waitUntil(network.catch(() => {})); return cached; }
     try { return await network; } catch (err) {
       return new Response('', { status: 504, statusText: 'Offline' });

@@ -188,17 +188,41 @@ await test('maplibre-loader.js imports the preloaded file and checks the worker 
   const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.ok(/connect-src[^;]*/.exec(policy)[0].split(' ').includes(worker), 'CSP connect-src must allow the worker file');
   assert.ok(/worker-src[^;]*\bblob:/.test(policy), 'CSP worker-src must allow blob: for the MapLibre worker');
-  const order = ['src="maplibre-loader.js"', 'leaflet-maplibre-gl.js"', 'src="app.js"'].map(s => html.indexOf(s));
+  const order = ['src="maplibre-loader.js', 'leaflet-maplibre-gl.js"', 'src="app.js'].map(s => html.indexOf(s));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'loader, plugin and app.js must come in that order');
-  assert.ok(/<script type="module" src="maplibre-loader\.js">/.test(html), 'loader must be a module script');
-  assert.ok(/leaflet-maplibre-gl\.js"[^>]*\bdefer\b/.test(html) && /src="app\.js" defer/.test(html), 'plugin and app.js must be deferred so they run after the loader');
+  assert.ok(/<script type="module" src="maplibre-loader\.js(\?v=[^"]+)?">/.test(html), 'loader must be a module script');
+  assert.ok(/leaflet-maplibre-gl\.js"[^>]*\bdefer\b/.test(html) && /src="app\.js(\?v=[^"]+)?" defer/.test(html), 'plugin and app.js must be deferred so they run after the loader');
 });
 await test('every local file the page needs is pre-cached by the service worker, and exists', () => {
   const shell = [...sw.matchAll(/'\.\/([^']*)'/g)].map(m => m[1]).filter(Boolean);
   const local = [...html.matchAll(/(?:src|href)="(?!https?:|#|data:)([^"]+)"/g)].map(m => m[1]);
   for (const f of new Set(local)) assert.ok(shell.includes(f), f + ' is used by index.html but not in the SHELL list in sw.js');
-  for (const f of shell) assert.ok(existsSync(join(ROOT, f)), 'sw.js pre-caches ' + f + ' but the file is missing');
-  assert.ok(shell.includes('offline.js'), 'offline.js must be cached for the offline page');
+  for (const f of shell) assert.ok(existsSync(join(ROOT, f.split('?')[0])), 'sw.js pre-caches ' + f + ' but the file is missing');
+  const offRefs = [...read('offline.html').matchAll(/(?:src|href)="(?!https?:|#|data:)([^"]+)"/g)].map(m => m[1]);
+  for (const f of offRefs) assert.ok(shell.includes(f), f + ' is used by offline.html but not in the SHELL list in sw.js');
+  assert.ok(shell.some(f => f.split('?')[0] === 'offline.js'), 'offline.js must be cached for the offline page');
+});
+await test('own scripts and styles are versioned with APP_VERSION, and sw.js is the same release', () => {
+  const appV = appSrc.match(/const APP_VERSION = '([^']+)';/)[1];
+  const swVersion = sw.match(/const VERSION = '([^']+)';/)[1];
+  const assetV = sw.match(/const ASSET_V = '([^']+)';/)[1];
+  assert.equal(assetV, appV, 'sw.js ASSET_V must equal APP_VERSION');
+  assert.ok(swVersion.includes(appV.replace(/\./g, '-')), `sw.js VERSION (${swVersion}) must contain the APP_VERSION date (${appV})`);
+  const off = read('offline.html');
+  for (const [name, src] of [['index.html', html], ['offline.html', off], ['sw.js', sw]]) {
+    const vs = [...src.matchAll(/\?v=([^"'&\s>]+)/g)].map(m => m[1]);
+    assert.ok(vs.length > 0, name + ' has no ?v= versions');
+    for (const v of vs) assert.equal(v, appV, name + ' has ?v=' + v + ', expected ' + appV);
+  }
+  // Every own script and stylesheet the pages load is versioned, so the worker can match it exactly.
+  const own = [...(html + off).matchAll(/<(?:script[^>]*\bsrc|link[^>]*rel="stylesheet"[^>]*\bhref)="(?!https?:)([^"]+)"/g)].map(m => m[1]);
+  assert.ok(own.length >= 7, 'expected the own scripts and styles');
+  for (const f of own) assert.ok(f.endsWith('?v=' + appV), f + ' is not versioned with ?v=' + appV);
+  assert.ok(!/ignoreSearch/.test(sw), 'sw.js must match own files by exact URL (no ignoreSearch)');
+  assert.ok(!/cache:\s*'reload'/.test(sw), 'sw.js install must not bypass the browser cache');
+  const pageKeys = (sw.match(/const SHELL = \[([\s\S]*?)\];/)[1].match(/PAGE|'\.\/(index\.html)?'/g) || []);
+  assert.equal(pageKeys.length, 1, "sw.js must pre-cache the page once ('./' or index.html), not both");
+  assert.ok(!/512/.test(sw.match(/const SHELL = \[([\s\S]*?)\];/)[1]), 'the 512px icons are not pre-cached at install');
 });
 await test('no secrets or keys in the code', () => {
   const all = [html, appSrc, sw, read('pwa.js'), read('manifest.webmanifest')].join('\n');
