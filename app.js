@@ -85,19 +85,19 @@ function moonInfo(d) {
   return { phase: phase, illum: illum, age: age, index: index };
 }
 
+// Colours come from CSS (.m-sh, .m-lit, .m-rim read --moon-* tokens), so dark mode can repaint them.
 function moonIconSvg(phase) {
-  var ink = '#12262E';
-  var mist = '#EDF1EF';
-  var base = '<circle cx="14" cy="14" r="11" fill="' + ink + '"/>';
+  var lit = ' class="m-lit"';
+  var base = '<circle class="m-sh" cx="14" cy="14" r="11"/>';
   var parts = {
     'New moon': '',
-    'Waxing crescent': '<path d="M14 3a11 11 0 0 1 0 22 7 11 0 0 0 0-22z" fill="' + mist + '"/>',
-    'First quarter': '<path d="M14 3a11 11 0 0 1 0 22z" fill="' + mist + '"/>',
-    'Waxing gibbous': '<path d="M14 3a11 11 0 1 1 0 22 4 11 0 0 0 0-22z" fill="' + mist + '"/>',
-    'Full moon': '<circle cx="14" cy="14" r="11" fill="' + mist + '"/><circle cx="14" cy="14" r="11" fill="none" stroke="' + ink + '" stroke-width="1.5"/>',
-    'Waning gibbous': '<path d="M14 3a11 11 0 1 0 0 22 4 11 0 0 1 0-22z" fill="' + mist + '"/>',
-    'Last quarter': '<path d="M14 3a11 11 0 0 0 0 22z" fill="' + mist + '"/>',
-    'Waning crescent': '<path d="M14 3a11 11 0 0 0 0 22 7 11 0 0 1 0-22z" fill="' + mist + '"/>'
+    'Waxing crescent': '<path d="M14 3a11 11 0 0 1 0 22 7 11 0 0 0 0-22z"' + lit + '/>',
+    'First quarter': '<path d="M14 3a11 11 0 0 1 0 22z"' + lit + '/>',
+    'Waxing gibbous': '<path d="M14 3a11 11 0 1 1 0 22 4 11 0 0 0 0-22z"' + lit + '/>',
+    'Full moon': '<circle cx="14" cy="14" r="11"' + lit + '/><circle class="m-rim" cx="14" cy="14" r="11"/>',
+    'Waning gibbous': '<path d="M14 3a11 11 0 1 0 0 22 4 11 0 0 1 0-22z"' + lit + '/>',
+    'Last quarter': '<path d="M14 3a11 11 0 0 0 0 22z"' + lit + '/>',
+    'Waning crescent': '<path d="M14 3a11 11 0 0 0 0 22 7 11 0 0 1 0-22z"' + lit + '/>'
   };
   return '<svg viewBox="0 0 28 28" aria-hidden="true">' + base + (parts[phase] || '') + '</svg>';
 }
@@ -1745,10 +1745,11 @@ function saveSpots() {
   try { localStorage.setItem(SPOT_KEY, JSON.stringify(spots)); return true; } catch { return false; }
 }
 
-function pinIcon(fill, dot) {
+// kind: 'dam' | 'spot' | 'new'. Colours come from the --pin-* tokens (index.html), so they follow dark mode.
+function pinIcon(kind) {
   return L.divIcon({
-    className: 'pin-icon',
-    html: `<svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true"><path d="M15 36C15 36 3 23 3 14a12 12 0 0 1 24 0c0 9-12 22-12 22z" fill="${fill}" stroke="#F7F9F8" stroke-width="2"/><circle cx="15" cy="14" r="4.5" fill="${dot}"/></svg>`,
+    className: 'pin-icon pin-' + kind,
+    html: `<svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true"><path class="pin-body" d="M15 36C15 36 3 23 3 14a12 12 0 0 1 24 0c0 9-12 22-12 22z" stroke-width="2"/><circle class="pin-dot" cx="15" cy="14" r="4.5"/></svg>`,
     iconSize: [30, 38], iconAnchor: [15, 36], popupAnchor: [0, -32]
   });
 }
@@ -1829,7 +1830,7 @@ function renderSpotMarkers() {
   if (!map || !spotLayer) return;
   spotLayer.clearLayers();
   spots.forEach(sp => {
-    const m = L.marker([sp.lat, sp.lon], { icon: pinIcon('#E3A72F', '#12262E'), title: sp.name });
+    const m = L.marker([sp.lat, sp.lon], { icon: pinIcon('spot'), title: sp.name });
     m.bindPopup(() => spotPopup(sp));
     m.on('click', () => applySelection({ kind: 'spot', id: sp.id, name: sp.name, lat: sp.lat, lon: sp.lon }));
     m.addTo(spotLayer);
@@ -1850,7 +1851,7 @@ function hideTempPin() {
 function showTempPin(lat, lon) {
   if (!map) return;
   if (tempMarker) { tempMarker.setLatLng([lat, lon]); return; }
-  tempMarker = L.marker([lat, lon], { icon: pinIcon('#1D4E5C', '#E3A72F'), draggable: true, title: 'New spot. Drag to adjust.' }).addTo(map);
+  tempMarker = L.marker([lat, lon], { icon: pinIcon('new'), draggable: true, title: 'New spot. Drag to adjust.' }).addTo(map);
   tempMarker.on('dragend', () => {
     const p = tempMarker.getLatLng();
     applySelection({ kind: 'free', name: 'Custom fishing spot', lat: p.lat, lon: p.lng }, { form: true });
@@ -2104,7 +2105,7 @@ function initMap() {
   }
 
   dams.forEach(d => {
-    const m = L.marker([d.lat, d.lon], { icon: pinIcon('#12262E', '#F7F9F8'), title: d.name }).addTo(map)
+    const m = L.marker([d.lat, d.lon], { icon: pinIcon('dam'), title: d.name }).addTo(map)
       .bindPopup('<strong>' + esc(d.name) + '</strong>');
     m.on('click', () => applySelection({ kind: 'dam', name: d.name, lat: d.lat, lon: d.lon }));
   });
