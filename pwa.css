@@ -68,3 +68,10 @@ html.is-offline .mapoffline{display:block}
 /* While the bar shows, the toast sits above it instead of on it. */
 html.has-update .toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 @media (max-width:720px){html.has-update .toast{bottom:calc(var(--nav-h,64px) + env(safe-area-inset-bottom,0px) + 86px)}}
+/* Phone landscape: tuck the install card into the bottom-right corner so it clears the hero and score. */
+@media (max-height:500px){
+  .installcard{left:auto;right:12px;transform:none;max-width:380px}
+  .installhead p{display:none}
+  .installcard.enter{animation-name:installInSide}
+}
+@keyframes installInSide{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
