@@ -1981,16 +1981,21 @@ const cdnCss = ([href, integrity]) => addMapLib('link', { rel: 'stylesheet', int
 const cdnJs = ([src, integrity]) => addMapLib('script', { integrity, crossorigin: 'anonymous', src });
 // Resolves once Leaflet (required) is ready. The vector map (MapLibre) is optional: if any of its
 // files fail, initMap shows the Esri street map instead, as before.
+// Settles a promise after ms, so a stalled CDN file cannot keep the map on "Loading" for ever.
+const withinMs = (p, ms, fail) => Promise.race([p, new Promise((ok, no) => setTimeout(() => fail ? no(new Error('BassCast: map files timed out')) : ok(), ms))]);
+const canModulePreload = (() => { try { return document.createElement('link').relList.supports('modulepreload'); } catch (e) { return false; } })();
 function loadMapLibs() {
-  const leaflet = Promise.all([cdnCss(MAP_LIBS.leafletCss), cdnJs(MAP_LIBS.leaflet)]);
-  const gl = window.maplibregl ? Promise.resolve() : Promise.all([
+  const leaflet = withinMs(Promise.all([cdnCss(MAP_LIBS.leafletCss), cdnJs(MAP_LIBS.leaflet)]), 20000, true);
+  // Browsers without modulepreload (older iOS) never report on it, so they go straight to the street map.
+  const gl = window.maplibregl ? Promise.resolve() : !canModulePreload ? Promise.resolve() : Promise.all([
     leaflet,
     cdnCss(MAP_LIBS.glCss),
     addMapLib('link', { rel: 'modulepreload', integrity: MAP_LIBS.gl[1], crossorigin: 'anonymous', href: MAP_LIBS.gl[0] })
   ]).then(() => addMapLib('script', { type: 'module', src: 'maplibre-loader.js?v=' + APP_VERSION }))
     .then(() => { if (!window.maplibregl) throw new Error('BassCast: MapLibre did not start'); return cdnJs(MAP_LIBS.glLeaflet); })
     .catch(e => console.warn('BassCast: vector map unavailable, the street map will be used.', e));
-  return Promise.all([leaflet, gl]);
+  // The vector map gets 8 s; after that the street map is used and the map opens anyway.
+  return Promise.all([leaflet, withinMs(gl, 8000, false)]);
 }
 
 // A quiet note inside the map box while the libraries load, or a plain message if they cannot.
