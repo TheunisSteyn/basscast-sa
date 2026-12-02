@@ -34,8 +34,8 @@ const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)')
 function applyTheme() {
   const dark = settings.theme === 'dark' || (settings.theme === 'auto' && !!(darkQuery && darkQuery.matches));
   document.documentElement.classList.toggle('dark', dark);
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', dark ? '#0E1F26' : '#EDF1EF');
+  // Both theme-color tags (light and dark media) follow the app's own choice, so the status bar matches.
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', dark ? '#0E2229' : '#EDF1EF'));
 }
 if (darkQuery) {
   const onScheme = () => { if (settings.theme === 'auto') applyTheme(); };
@@ -841,12 +841,24 @@ TABS.forEach((n, i) => {
   const b = $('tabbtn-' + n);
   b.addEventListener('click', () => showTab(n));
   b.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const next = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length];
+    const step = { ArrowRight: 1, ArrowLeft: TABS.length - 1 }[e.key];
+    let next;
+    if (step) next = TABS[(i + step) % TABS.length];
+    else if (e.key === 'Home') next = TABS[0];
+    else if (e.key === 'End') next = TABS[TABS.length - 1];
+    else return;
+    e.preventDefault();
     showTab(next);
     $('tabbtn-' + next).focus();
   });
 });
+
+// Tablet and desktop: the tabs stick just under the sticky header, so CSS needs the header's height.
+(function () {
+  const top = document.querySelector('.top');
+  if (!top || !window.ResizeObserver) return;
+  new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', top.offsetHeight + 'px')).observe(top);
+})();
 
 /* ---------- forecast ---------- */
 let currentHours = [];
@@ -1337,7 +1349,7 @@ function lureCardsHtml(rec, clarity) {
   const z = rec.zone;
   const row = (label, val) => `<div class="lurerow"><dt>${label}</dt><dd>${esc(val)}</dd></div>`;
   const card = (p, best) => `<article class="lurecard${best ? ' best' : ''}">
-      <h4><span class="lurerank">${p.rank}</span>${esc(p.name)}${best ? '<span class="bestbet">Best bet</span>' : ''}</h4>
+      <h3><span class="lurerank">${p.rank}</span>${esc(p.name)}${best ? '<span class="bestbet">Best bet</span>' : ''}</h3>
       <dl>${row('Colour', p.colour)}${row('Depth', p.depth)}${row('Where', p.where)}${row('How to fish it', p.how)}</dl>
       ${p.why.length ? `<p class="lurewhy"><strong>Why:</strong> ${esc(p.why.slice(0, 2).map((w, n) => n ? w : w.charAt(0).toUpperCase() + w.slice(1)).join('; '))}.</p>` : ''}
     </article>`;
@@ -1571,7 +1583,7 @@ async function load(opts) {
     $('hours').innerHTML = currentHours.map((x, n) => {
       const t = hourOf(x.h.time);
       const inWin = t >= startH && t < endH;
-      return `<button type="button" class="bar${inWin ? ' win' : ''}${x.night ? ' dark' : ''}${t === dawnH ? ' dawn' : ''}${t === duskH ? ' dusk' : ''}" data-i="${x.i}" aria-pressed="false" aria-label="${hh(t)}, score ${x.score}${inWin ? ', in best window' : ''}${x.night ? ', before sunrise or after sunset' : ''}">
+      return `<button type="button" class="bar${inWin ? ' win' : ''}${x.night ? ' dark' : ''}${t === dawnH ? ' dawn' : ''}${t === duskH ? ' dusk' : ''}" data-i="${x.i}" aria-pressed="false" aria-label="${t}:00, score ${x.score}${inWin ? ', in best window' : ''}${x.night ? ', before sunrise or after sunset' : ''}">
         <span class="track"><span class="fill" style="--h:${Math.max(6, x.score)}%;--t:${heat(x.score)};--i:${n}"></span></span>
         <span class="lbl${t % 3 === 0 ? ' show' : ''}">${t}</span>
       </button>`;
@@ -1644,8 +1656,10 @@ function renderWeek(data, ctx, a) {
     const cards = data.daily.time.slice(ctx.histDays).filter(d => dayInfo[d]);
     $('week').innerHTML = cards.map(day => {
       const c = dayInfo[day], d = new Date(day + 'T12:00:00');
-      return `<button type="button" class="day" data-day="${esc(day)}" aria-pressed="${day === selected}" aria-label="${d.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' })}, score ${c.avg}">
-        <div class="dn">${d.toLocaleDateString('en-ZA', { weekday: 'short' })} ${d.getDate()}</div>
+      const dn = `${d.toLocaleDateString('en-ZA', { weekday: 'short' })} ${d.getDate()}`;
+      // The spoken name starts with what is on screen (day, score, band), then the full date.
+      return `<button type="button" class="day" data-day="${esc(day)}" aria-pressed="${day === selected}" aria-label="${esc(dn)} ${c.avg} ${quality(c.avg)}, ${d.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' })}, score ${c.avg} out of 100">
+        <div class="dn">${dn}</div>
         <div class="ds">${c.avg}</div>
         <div class="db">${quality(c.avg)}</div>
       </button>`;
@@ -1788,7 +1802,7 @@ function renderMySpots() {
       '<ol class="emptysteps"><li>Tap the map where you fish to drop a pin.</li><li>Drag it to fine-tune, then give it a name.</li><li>Press Save spot. It stays on this device.</li></ol>' +
       '<button class="btn ghost" id="emptyLocate" type="button">Start from my location</button></div></div>';
     $('emptyLocate').addEventListener('click', () => {
-      if ($('map') && $('map').scrollIntoView) $('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if ($('map') && $('map').scrollIntoView) $('map').scrollIntoView({ behavior: motionOff() ? 'auto' : 'smooth', block: 'center' });
       $('locateMe').click();
     });
     return;
@@ -1895,7 +1909,7 @@ function startRename(id) {
   renderMySpots();
   const el = $('rn-' + id);
   if (el) {
-    if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: motionOff() ? 'auto' : 'smooth' });
     el.focus();
     el.select();
   }
@@ -2308,11 +2322,11 @@ function groupItems(groups) {
 function leaderOf(items) {
   return items.length >= 2 && items[0].n >= 2 && items[0].avg > items[1].avg * 1.1 ? items[0] : null;
 }
-function groupPanel(title, hint, groups, extra) {
+function groupPanel(title, hint, groups, extra, hl = 'h3') {
   const items = groupItems(groups);
   if (items.reduce((t, g) => t + g.n, 0) < 3) return '';
   const max = Math.max(...items.map(g => g.avg), 1);
-  return `<div class="tagpanel"><h4>${title}</h4><p class="fine">${hint}</p>` + items.slice(0, 6).map((g, i) => `<div class="bandrow2">
+  return `<div class="tagpanel"><${hl}>${title}</${hl}><p class="fine">${hint}</p>` + items.slice(0, 6).map((g, i) => `<div class="bandrow2">
       <div class="brtop"><strong>${esc(g.label)}</strong>${i === 0 && items.length > 1 && g.n >= 2 ? '<span class="chip lead">Leading so far</span>' : ''}</div>
       <div class="brmeter"><span style="width:${Math.max(4, Math.round(g.avg / max * 100))}%;background:linear-gradient(90deg,var(--depth),var(--gold))"></span></div>
       <div class="brnums"><b>${num1(g.avg)}</b> bass per session${g.perHr != null ? ` <span class="dotsep">&middot;</span> <b>${num1(g.perHr)}</b> per hour` : ''} <span class="dotsep">&middot;</span> ${plural(g.n, 'session')}${g.n < 3 ? ' <em>(early days)</em>' : ''}${extra ? extra(g) : ''}</div>
@@ -2345,8 +2359,10 @@ function renderLogSummary(a) {
     const c = calcRows(r);
     return ` <span class="dotsep">&middot;</span> Good-or-better days <b>${num1(c.avg)}</b> (${r.length})`;
   };
-  let panels = groupPanel('By time of day', 'Average catch for the time you fished.', periodGroups) +
-               groupPanel('By technique', 'Average catch for each technique you tagged.', techGroups, goodAvg);
+  // Panel headings sit under "Your forecast, against your catches" (h2) once it shows, otherwise straight under the page title.
+  const hl = scored.length >= 5 ? 'h3' : 'h2';
+  let panels = groupPanel('By time of day', 'Average catch for the time you fished.', periodGroups, null, hl) +
+               groupPanel('By technique', 'Average catch for each technique you tagged.', techGroups, goodAvg, hl);
   if (!panels && a.length >= 5 && !taggedP && !taggedT) {
     panels = '<p class="fine tagnudge">Tick a technique and a time of day when you log a session (both optional) and your own patterns will appear here.</p>';
   } else if (panels) {
@@ -2419,7 +2435,7 @@ function renderLogSummary(a) {
     ? 'With 20 or more scored sessions, this is a fairly solid read on how the forecast fits your fishing.'
     : 'Small samples are noisy. Patterns firm up at around 20 scored sessions, and you have ' + scored.length + '.';
   box.innerHTML = '<div class="logsummary">' +
-    '<h3 class="sumtitle">Your forecast, against your catches</h3>' +
+    '<h2 class="sumtitle">Your forecast, against your catches</h2>' +
     `<p class="insight">${esc(insight)}</p>` + stats + strongest +
     `<div class="bandlist">${rows}</div>` +
     panels +
@@ -2427,7 +2443,7 @@ function renderLogSummary(a) {
 }
 
 const EMPTY_LOG = '<div class="empty"><div class="emptyicon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c3-5 8-7 12-5 2 1 4 3 6 5-2 2-4 4-6 5-4 2-9 0-12-5z"/><path d="M3 12l-1-4M3 12l-1 4"/><circle cx="16.5" cy="11" r=".8" fill="currentColor"/></svg></div>' +
-  '<div class="emptybody"><h3>Your first session starts the story</h3>' +
+  '<div class="emptybody"><h2>Your first session starts the story</h2>' +
   '<p>Each session you log is saved next to its forecast score. After a few outings you can see how the scores compare with the bass you actually caught, and learn which days, times and techniques are worth planning around.</p>' +
   '<ol class="emptysteps"><li>Choose a spot on the Forecast tab so the session can carry its score.</li><li>Fill in the date, bass caught and hours fished above. Tick a technique and time of day if you like.</li><li>Press Save session. Five scored sessions unlock the comparison.</li></ol>' +
   '<div class="emptydots" aria-label="0 of 5 scored sessions logged"><i></i><i></i><i></i><i></i><i></i><span>0 of 5 scored sessions</span></div>' +
@@ -2454,7 +2470,7 @@ function renderLogs() {
   }).join('');
   const more = a.length > LIMIT
     ? `<button type="button" class="link" id="logMore">${logShowAll ? 'Show recent only' : 'Show all ' + a.length + ' sessions'}</button>` : '';
-  $('logs').innerHTML = `<div class="logheadrow"><h3>Recent sessions</h3><span class="fine">${a.length} logged</span></div>` + rows + (more ? `<div class="logmore">${more}</div>` : '');
+  $('logs').innerHTML = `<div class="logheadrow"><h2>Recent sessions</h2><span class="fine">${a.length} logged</span></div>` + rows + (more ? `<div class="logmore">${more}</div>` : '');
   if (typeof renderSpotDetails === 'function') renderSpotDetails();
 }
 
@@ -2780,7 +2796,7 @@ $('logs').addEventListener('click', e => {
 $('logs').addEventListener('click', e => {
   if (!e.target.closest('#emptyLogStart')) return;
   const f = $('resultCount');
-  f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  f.scrollIntoView({ behavior: motionOff() ? 'auto' : 'smooth', block: 'center' });
   f.focus({ preventScroll: true });
   f.select();
 });

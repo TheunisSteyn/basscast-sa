@@ -9,7 +9,8 @@
      external service, add its address to the matching line or the browser will block it. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/leaflet@1.9.4/ https://unpkg.com/maplibre-gl@6.15.0/ https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/; style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/ https://unpkg.com/maplibre-gl@6.15.0/ https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://tiles.openfreemap.org https://unpkg.com/leaflet@1.9.4/; connect-src 'self' https://api.open-meteo.com https://tiles.openfreemap.org https://unpkg.com/maplibre-gl@6.15.0/dist/maplibre-gl-worker.mjs; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#EDF1EF">
+<meta name="theme-color" content="#EDF1EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E2229" media="(prefers-color-scheme: dark)">
 <title>BassCast SA</title>
 <meta name="description" content="Bass fishing conditions, best fishing windows and bait advice for South African dams.">
 <!-- Installable app (PWA). All paths are relative so they work under /basscast-sa/ on GitHub Pages. -->
@@ -92,6 +93,7 @@
   --z-top:50;--z-nav:60;--z-maphint:800;--z-install:900;--z-update:950;--z-sheet:1000;--z-toast:1100;
   /* touch and motion */
   --tap:44px;--tap-lg:48px;
+  --focus:var(--ink);                 /* keyboard focus ring: ink on light surfaces, gold on dark ones (3:1 or better) */
   --nav-h:0px;                        /* phone bottom bar height, excluding the safe area */
   --ease:cubic-bezier(.2,.8,.2,1);
   /* aliases (old names) */
@@ -120,11 +122,12 @@ html.dark{
   --chip-bg:rgba(255,255,255,.05);
   --tint-2:rgba(255,255,255,.12);
   --accent-ink:var(--accent);
+  --focus:var(--accent);
   --depth:#4FA3B5;
   --danger:#FF8A75;
   --pin-dam:#2E7385;--pin-new:#8CC7D4;
   --field-border:#5E7F88;
-  --win-band:rgba(227,167,47,.13);
+  --win-band:rgba(227,167,47,.10);
   --twilight:rgba(3,12,16,.32);
   --moon-shadow:#2C4A53;--moon-edge:#6C8A92;
   --shadow-1:0 1px 2px rgba(0,0,0,.25),0 12px 32px -12px rgba(0,0,0,.55);
@@ -138,7 +141,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body
 .wrap{max-width:980px;margin:0 auto;padding:0 18px}
 h1,h2,h3,p,dl,dd,ul{margin:0}
 button,select,input{font:inherit;color:inherit}
-:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+/* dark surfaces in light mode keep the gold ring */
+.hero,.sharecard{--focus:var(--accent)}
 
 /* top */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:10px;z-index:var(--z-top);margin-top:10px;padding:12px 18px;border-radius:var(--r-lg);background:var(--paper);border:1px solid var(--line-soft);box-shadow:var(--shadow-1)}
@@ -202,7 +207,8 @@ button,select,input{font:inherit;color:inherit}
 .bars.in .fill{height:var(--h);transition:height .7s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--i)*28ms)}
 .lbl{height:26px;font-size:var(--fs-xs);color:var(--muted);text-align:center;padding-top:5px;font-variant-numeric:tabular-nums}
 .bar.win .lbl{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--gold)}
-.bar[aria-pressed="true"] .fill{box-shadow:inset 0 0 0 2px var(--ink)}
+/* selected hour: an outer double ring, visible on low teal bars and high gold ones alike */
+.bar[aria-pressed="true"] .fill{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink)}
 .detail{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;margin-top:12px;min-height:3.2em}
 
 /* week */
@@ -240,7 +246,7 @@ button,select,input{font:inherit;color:inherit}
 .fine{color:var(--muted);font-size:var(--fs-sm);margin-top:12px}
 
 /* map */
-#map{position:relative;height:min(58vh,480px);min-height:320px;width:100%;border-radius:var(--r-lg);border:1px solid var(--line);overflow:hidden;background:#dfe9e1;z-index:1;box-shadow:var(--shadow-2)}
+#map{position:relative;height:min(58vh,480px);height:min(58dvh,480px);min-height:320px;width:100%;border-radius:var(--r-lg);border:1px solid var(--line);overflow:hidden;background:#dfe9e1;z-index:1;box-shadow:var(--shadow-2)}
 .pick{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 details{margin-top:16px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 14px}
 summary{cursor:pointer;font-weight:700}
@@ -303,7 +309,9 @@ input{width:100%;min-width:0;min-height:var(--tap);background:var(--paper);borde
 
 @media(max-width:720px){
   .split{grid-template-columns:1fr}
-  .week{margin:-4px -20px;padding:4px 20px;scroll-padding-inline:20px}
+  /* edge to edge inside the card's 16px padding; the scroll stops line up with the card's content edge */
+  .week{margin:-4px calc(-1 * var(--s-4));padding:4px var(--s-4);scroll-padding-inline:var(--s-4);
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent);mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent)}
   .coords{grid-template-columns:1fr 1fr}
   .loggrid{grid-template-columns:1fr 1fr}
   .loggrid .span3,.loggrid .btn{grid-column:1/-1}
@@ -366,12 +374,12 @@ input{width:100%;min-width:0;min-height:var(--tap);background:var(--paper);borde
 
 /* ===== PREMIUM LAYER ===== */
 /* flat page background (no fixed gradient: it repainted on every scroll on budget phones) */
-body{min-height:100vh;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;min-height:100dvh;-webkit-font-smoothing:antialiased}
 .wrap{position:relative;z-index:1;max-width:1040px}
 .brand-name{color:var(--ink)}
 input{transition:border-color .25s,box-shadow .25s,background .25s}
 input:hover{border-color:var(--depth)}
-input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(227,167,47,.22)}
+input:focus{outline:2px solid var(--focus);outline-offset:1px;border-color:var(--focus);box-shadow:0 0 0 5px rgba(227,167,47,.35)}
 .btn:not(:disabled):hover{filter:brightness(1.08)}
 .btn:not(:disabled):active{transform:scale(.97)}
 .status{transition:color .3s}
@@ -401,7 +409,7 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(227,
 .brand .brand-name{line-height:1}
 .tagline{font:500 var(--fs-xs)/1 var(--body);letter-spacing:.03em;color:var(--muted)}
 #tab-forecast.pending .block{display:none}
-.hero.is-empty{min-height:min(62vh,430px);display:flex;flex-direction:column;justify-content:center}
+.hero.is-empty{min-height:min(62vh,430px);min-height:min(62svh,430px);display:flex;flex-direction:column;justify-content:center}
 .hero.is-empty .live,.hero.is-loading .live{display:none}
 .hero:not(.is-empty) .intro{display:none}
 .hero:not(.is-empty):not(.is-loading) .live{animation:fadeUp .9s var(--ease) both}
@@ -422,7 +430,7 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(227,
 .intro>*:nth-child(5){animation-delay:.64s}
 @media(max-width:720px){
   .top{padding:10px 14px}
-  .tagline{font-size:.68rem}
+  .tagline{font-size:var(--fs-xs)}
   .clock #liveDate{display:none}
   .hero{padding:26px 20px 22px;border-radius:24px}
   .hero .btn{flex:1 1 auto}
@@ -444,7 +452,7 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(227,
 .sheet{position:fixed;inset:0;z-index:var(--z-sheet);display:flex;align-items:flex-end;justify-content:center}
 .sheet[hidden]{display:none}
 .sheetback{position:absolute;inset:0;background:rgba(14,31,38,.45);animation:fadeIn .3s ease both}
-.sheetcard{position:relative;width:100%;max-width:520px;max-height:82vh;display:flex;flex-direction:column;padding:18px 18px 16px;border-radius:var(--r-lg) var(--r-lg) 0 0;background:var(--paper);border:1px solid var(--line-soft);box-shadow:var(--shadow-2);animation:sheetUp .45s var(--ease) both}
+.sheetcard{position:relative;width:100%;max-width:520px;max-height:82vh;max-height:82dvh;display:flex;flex-direction:column;padding:18px 18px 16px;border-radius:var(--r-lg) var(--r-lg) 0 0;background:var(--paper);border:1px solid var(--line-soft);box-shadow:var(--shadow-2);animation:sheetUp .45s var(--ease) both}
 .sheethead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .sheethead h2{font:800 var(--fs-xl)/1.2 var(--display);letter-spacing:-.015em}
 .sheetlist{overflow:auto;margin:0 -6px;padding:0 6px;-webkit-overflow-scrolling:touch}
@@ -459,7 +467,7 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(227,
 @keyframes sheetUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @media(min-width:721px){
   .sheet{align-items:center}
-  .sheetcard{border-radius:var(--r-lg);max-height:76vh;padding:22px}
+  .sheetcard{border-radius:var(--r-lg);max-height:76vh;max-height:76dvh;padding:22px}
   @keyframes sheetUp{from{transform:translateY(16px) scale(.98);opacity:0}to{transform:none;opacity:1}}
 }
 
@@ -494,7 +502,7 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(227,
 .empty{display:flex;gap:16px;align-items:flex-start;padding:22px;border-radius:var(--r-lg);background:rgba(255,255,255,.55);border:1px dashed rgba(29,78,92,.38);animation:fadeUp .7s var(--ease) both}
 .emptyicon{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:var(--r-md);color:var(--gold);background:var(--fill-strong)}
 .emptybody{min-width:0}
-.emptybody h3{font:800 var(--fs-lg)/1.25 var(--display);letter-spacing:-.01em}
+.emptybody h2,.emptybody h3{font:800 var(--fs-lg)/1.25 var(--display);letter-spacing:-.01em}
 .emptybody>p{color:var(--muted);margin-top:6px;max-width:58ch;font-size:var(--fs-md)}
 .emptysteps{list-style:none;counter-reset:s;margin:14px 0 0;padding:0;display:grid;gap:9px}
 .emptysteps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;font-size:var(--fs-md);max-width:58ch}
@@ -601,7 +609,7 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(227,
 .brnums em{font-style:normal;opacity:.85}
 .dotsep{opacity:.5}
 .logheadrow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:22px 2px 4px}
-.logheadrow h3{font:800 var(--fs-base) var(--display);letter-spacing:-.01em}
+.logheadrow h2,.logheadrow h3{font:800 var(--fs-base) var(--display);letter-spacing:-.01em}
 .logheadrow .fine{margin:0}
 .logrow2{display:grid;grid-template-columns:56px 1fr auto;gap:14px;align-items:center;padding:13px 4px;border-bottom:1px solid var(--line)}
 .lr-count{text-align:center;line-height:1}
@@ -627,8 +635,8 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(227,
 
 /* ===== SHARE ===== */
 .heroacts{display:flex;gap:8px;flex:none}
-.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:var(--z-toast);max-width:calc(100vw - 32px);padding:11px 18px;border-radius:var(--r-pill);color:var(--mist);background:rgba(14,31,38,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(227,167,47,.45);box-shadow:var(--shadow-1);font:700 var(--fs-md)/1.2 var(--body);opacity:0;visibility:hidden;transform:translate(-50%,12px);transition:opacity .35s ease,transform .45s var(--ease),visibility 0s .45s;pointer-events:none;text-align:center}
-.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .35s ease,transform .45s var(--ease),visibility 0s}
+.toast{position:fixed;left:16px;right:16px;margin-inline:auto;width:max-content;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:var(--z-toast);max-width:calc(100vw - 32px);padding:11px 18px;border-radius:var(--r-pill);color:var(--mist);background:rgba(14,31,38,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(227,167,47,.45);box-shadow:var(--shadow-1);font:700 var(--fs-md)/1.2 var(--body);opacity:0;visibility:hidden;transform:translateY(12px);transition:opacity .35s ease,transform .45s var(--ease),visibility 0s .45s;pointer-events:none;text-align:center}
+.toast.show{opacity:1;visibility:visible;transform:none;transition:opacity .35s ease,transform .45s var(--ease),visibility 0s}
 
 /* ===== RECENT SPOTS ===== */
 .recents{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;animation:fadeUp .6s var(--ease) both}
@@ -681,7 +689,7 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(227,
 /* ===== V2: TAGS, NOTES, CONTEXT, BACKUP ===== */
 textarea{width:100%;min-width:0;min-height:var(--tap);resize:vertical;background:var(--paper);border:1px solid var(--field-border);border-radius:var(--r-sm);padding:10px 12px;font:inherit;color:inherit;line-height:1.45;transition:border-color .25s,box-shadow .25s}
 textarea:hover{border-color:var(--depth)}
-textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(227,167,47,.22)}
+textarea:focus{outline:2px solid var(--focus);outline-offset:1px;border-color:var(--focus);box-shadow:0 0 0 5px rgba(227,167,47,.35)}
 .loggrid .span4{grid-column:1/-1}
 .logtags{display:grid;gap:10px}
 .tagrow .f{display:block;margin-bottom:6px}
@@ -695,7 +703,7 @@ textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(2
 .chip.tag{background:rgba(29,78,92,.08);border-color:rgba(29,78,92,.25)}
 .lr-tags{display:block;margin-top:5px}
 .tagpanels{display:grid;gap:22px;margin-top:22px}
-.tagpanel h4{font:800 var(--fs-base)/1.2 var(--display);letter-spacing:-.01em}
+.tagpanel h2,.tagpanel h3{font:800 var(--fs-base)/1.2 var(--display);letter-spacing:-.01em}
 .tagpanel .fine{margin:2px 0 10px}
 .tagpanel .bandrow2{margin-top:14px}
 .tagnudge{margin-top:16px}
@@ -755,7 +763,7 @@ textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(2
 .setlabel{display:block;font:700 var(--fs-base)/1.25 var(--display);color:var(--ink)}
 .setsub{margin-top:3px;font-size:var(--fs-sm);color:var(--muted);max-width:46ch}
 .setselect{flex:none;min-width:10.5rem;max-width:52%;appearance:none;-webkit-appearance:none;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F646B' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center/14px;background-color:var(--paper);min-height:var(--tap);border:1px solid var(--field-border);border-radius:var(--r-sm);padding:0 36px 0 12px;cursor:pointer;text-overflow:ellipsis}
-.setselect:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(227,167,47,.22)}
+.setselect:focus{outline:2px solid var(--focus);outline-offset:1px;border-color:var(--focus);box-shadow:0 0 0 5px rgba(227,167,47,.35)}
 .segctl{flex:none;display:inline-flex;padding:2px;gap:2px;border-radius:var(--r-md);background:var(--tint);border:1px solid var(--line)}
 .segctl button{min-height:var(--tap);border:0;background:none;padding:8px 12px;border-radius:var(--r-sm);cursor:pointer;font:700 var(--fs-sm)/1 var(--display);color:var(--muted);white-space:nowrap;transition:background .25s,color .25s,box-shadow .25s}
 .segctl button:hover{color:var(--ink)}
@@ -766,7 +774,7 @@ textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(2
 .switch span::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(18,38,46,.3);transition:transform .3s var(--ease)}
 .switch input:checked+span{background:var(--depth)}
 .switch input:checked+span::after{transform:translateX(20px)}
-.switch input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
+.switch input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
 .setblock .backupbtns{margin:10px 0 4px}
 #backupSub{display:block;margin-top:6px;font-weight:700;color:var(--depth)}
 .danger{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px;padding:14px;border-radius:var(--r-md);border:1px solid rgba(156,42,26,.3);background:rgba(156,42,26,.05)}
@@ -798,6 +806,7 @@ html.dark .rchip{border-color:var(--line)}
 html.dark .rchip:hover{background:rgba(255,255,255,.1)}
 html.dark .strongcard{background:linear-gradient(145deg,rgba(227,167,47,.16),rgba(23,49,58,.6))}
 html.dark .sheetitem:hover{background:rgba(79,163,181,.12)}
+html.dark .sheetitem[aria-current="true"]{background:rgba(227,167,47,.10)}
 html.dark .coachwrap.light .coach{background:rgba(23,49,58,.85);color:var(--ink)}
 html.dark .coachwrap.light .coach::before{background:#1B3940}
 html.dark .coachwrap.light .coachx:hover{background:rgba(255,255,255,.08)}
@@ -828,7 +837,7 @@ html.dark .maplegend i{box-shadow:0 0 0 1px #6C8A92}
 .lurezone{font-size:var(--fs-sm);color:var(--muted);max-width:70ch;margin:10px 0 0}
 .lurecards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:4px}
 .lurecard{padding:16px;border-radius:var(--r-md);background:transparent;border:1px solid var(--line);min-width:0}
-.lurecard h4{display:flex;align-items:center;gap:10px;font:800 var(--fs-base)/1.25 var(--display);letter-spacing:-.01em;margin:0 0 10px}
+.lurecard h3{display:flex;align-items:center;gap:10px;font:800 var(--fs-base)/1.25 var(--display);letter-spacing:-.01em;margin:0 0 10px}
 .lurerank{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;font:800 var(--fs-sm)/1 var(--display);color:var(--ink);background:var(--accent)}
 .lurecard dl{margin:0;display:grid;gap:8px}
 .lurerow dt{font:700 var(--fs-xs)/1 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--depth);margin-bottom:3px}
@@ -949,6 +958,8 @@ html.dark .lurecard.best{background:rgba(227,167,47,.08)}
   .condlist li{grid-template-columns:22px 68px 1fr;column-gap:10px}
   .hero .reason{font-size:var(--fs-base)}
 }
+/* below 900px the technique line gets the full width instead of wrapping in a narrow column */
+@media(max-width:899px){.startwith dl>div:last-child{grid-column:1/-1;border-left:0;padding-left:0}}
 @media(max-width:360px){.startwith dl{grid-template-columns:1fr}.startwith dl>div:nth-child(even){padding-left:0;border-left:0}}
 @media(min-width:900px){.startwith dl{grid-template-columns:1.1fr .9fr .7fr 1.6fr;gap:14px 20px}.startwith dl>div+div{padding-left:20px;border-left:1px solid rgba(255,255,255,.12)}}
 .week .day[aria-pressed="true"]{background:var(--fill-strong);border-color:var(--fill-strong);color:var(--on-fill)}
@@ -1064,11 +1075,14 @@ details.more>summary,.howitem summary{padding:10px 0;min-height:var(--tap)}
   /* fixed layers sit above the bar */
   .toast{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px)}
   .installcard{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px)}
-  .sheetcard{padding-top:26px;padding-bottom:calc(16px + env(safe-area-inset-bottom));max-height:86vh}
+  .sheetcard{padding-top:26px;padding-bottom:calc(16px + env(safe-area-inset-bottom));max-height:86vh;max-height:86dvh}
   .sheetcard::before{content:"";position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line)}
 
   /* map tab: shorter map so the actions land in the thumb zone; stacked full-width buttons */
-  #map{height:min(46vh,400px);min-height:260px}
+  #map{height:calc(100vh - var(--nav-h) - 264px);height:calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom) - 264px);min-height:300px;max-height:460px}
+  /* the map tip repeats the hint above it, so one line is enough on a phone */
+  #mapTipWrap .coach{align-items:center;padding-top:4px;padding-bottom:4px}
+  #mapTipWrap .coach p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pick{flex-direction:column;align-items:stretch}
   .pickbtns{display:grid;grid-template-columns:1fr;gap:var(--s-2)}
   .pickbtns .btn{width:100%;min-height:var(--tap-lg)}
@@ -1102,7 +1116,7 @@ details.more>summary,.howitem summary{padding:10px 0;min-height:var(--tap)}
 .ctiles>li.ctile.open{background:rgba(29,78,92,.05)}
 html.dark .ctiles>li.ctile.open{background:rgba(79,163,181,.08)}
 .ctop{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;min-height:76px;padding:12px;background:none;border:0;border-radius:inherit;text-align:left;cursor:pointer;color:inherit;font:inherit}
-.ctop:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.ctop:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .ctl{display:flex;align-items:center;gap:8px;min-width:0}
 .ctl .cico{flex:none;width:16px;height:16px;margin:0}
 .ctl .ck{flex:1;min-width:0;padding:0;font-size:var(--fs-sm);color:var(--muted)}
@@ -1121,6 +1135,44 @@ html.dark .ctiles>li.ctile.open{background:rgba(79,163,181,.08)}
   .ctiles>li.ctile:nth-child(n){border-left:0;border-top:0}
   .ctiles>li.ctile:nth-child(n+4){border-top:1px solid var(--line)}
   .ctiles>li.ctile:not(:nth-child(3n+1)){border-left:1px solid var(--line)}
+}
+/* ===== MOBILE + ACCESSIBILITY (Batch 6) ===== */
+/* readable placeholders (4.5:1) */
+::placeholder{color:var(--muted);opacity:1}
+/* gold text on light cards needs the darker gold for 4.5:1; the rank number stays ink on gold in both themes */
+.bestbet{color:#8A5F10}
+html.dark .bestbet{color:var(--accent)}
+html.dark .lurerank{color:#12262E}
+html.dark .lurecard.best .lurerow dt{color:#62AFC0}
+/* high-score (gold) hour bars get a darker 2px cap so the bar edge reads 3:1 on the light card */
+html:not(.dark) .fill{box-shadow:inset 0 2px 0 rgba(18,38,46,.35)}
+/* hour bars: the hit area spans the gaps between bars */
+#hours .bar{position:relative}
+#hours .bar::after{content:"";position:absolute;inset:0 -4px}
+/* Settings credits: 44px tall tap targets */
+.aboutlist a{display:inline-block;padding:12px 0;line-height:20px}
+.aboutlist li{margin:0}
+/* map controls: the zoom bar clips anything outside it, so its focus ring sits inside; credit links are underlined */
+.leaflet-bar a:focus-visible{outline-offset:-3px}
+.leaflet-container .leaflet-bar a:focus{background:var(--paper)}
+.leaflet-container .leaflet-control-attribution a{text-decoration:underline}
+/* tablet and desktop: the score leads the best-window line */
+@media(min-width:721px){.hero h1#bestWindow{font-size:3rem}.score .num{font-size:5.25rem}}
+/* installed app: no bounce or pull-to-refresh */
+@media (display-mode:standalone){html,body{overscroll-behavior-y:none}}
+/* phones: the loading skeleton holds about the loaded hero's height, so the page does not jump */
+@media(max-width:720px){.hero.is-loading{min-height:720px}}
+@media(max-width:380px){.hero.is-loading{min-height:770px}}
+/* tablet and desktop: the tabs stay in reach under the sticky header */
+@media(min-width:721px){
+  .tabs{display:flex;width:max-content;max-width:100%;position:sticky;top:calc(10px + var(--top-h,64px) + 8px);z-index:var(--z-top)}
+  html{scroll-padding-top:calc(var(--top-h,64px) + 96px)}
+}
+/* short landscape screens: the header scrolls away and only the tabs stick */
+@media(min-width:721px) and (max-height:500px){
+  .top{position:relative;top:auto}
+  .tabs{top:8px}
+  html{scroll-padding-top:80px}
 }
 </style>
 </head>
@@ -1148,6 +1200,7 @@ html.dark .ctiles>li.ctile.open{background:rgba(79,163,181,.08)}
   <div id="status" class="status" role="status">Select a spot to see today&rsquo;s best fishing window.</div>
   <button class="btn ghost retry" id="retryLoad" type="button" hidden>Try again</button>
 
+  <main id="main">
   <div class="tabs" role="tablist" aria-label="Sections">
     <button class="tab" role="tab" id="tabbtn-forecast" aria-controls="tab-forecast" aria-selected="true" type="button"><svg class="tabico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M5.6 5.6l1.4 1.4M3 12h2M19 12h2M17 7l1.4-1.4"/><path d="M7.5 14a4.5 4.5 0 1 1 9 0"/><path d="M3 18h18"/></svg><span class="tablabel">Forecast</span></button>
     <button class="tab" role="tab" id="tabbtn-map" aria-controls="tab-map" aria-selected="false" tabindex="-1" type="button"><svg class="tabico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="tablabel">Map</span></button>
@@ -1298,7 +1351,7 @@ html.dark .ctiles>li.ctile.open{background:rgba(79,163,181,.08)}
       <div class="setrow claritybox" id="clarityBox">
         <div class="settext"><span class="setlabel" id="lblClarity">Water clarity</span><p class="setsub" id="clarityNote">Not set yet, so slightly stained is assumed. Pick what you see at the dam.</p></div>
         <div class="segctl" role="group" aria-labelledby="lblClarity" id="claritySeg">
-          <button type="button" data-clarity="clear" aria-pressed="false">Clear</button><button type="button" data-clarity="slight" aria-pressed="false" aria-label="Slightly stained"><span class="segfull">Slightly stained</span><span class="segshort" aria-hidden="true">Slight</span></button><button type="button" data-clarity="moderate" aria-pressed="false" aria-label="Moderately stained"><span class="segfull">Moderately stained</span><span class="segshort" aria-hidden="true">Stained</span></button><button type="button" data-clarity="muddy" aria-pressed="false">Muddy</button>
+          <button type="button" data-clarity="clear" aria-pressed="false">Clear</button><button type="button" data-clarity="slight" aria-pressed="false" aria-label="Slight: slightly stained"><span class="segfull">Slightly stained</span><span class="segshort" aria-hidden="true">Slight</span></button><button type="button" data-clarity="moderate" aria-pressed="false" aria-label="Moderately stained"><span class="segfull">Moderately stained</span><span class="segshort" aria-hidden="true">Stained</span></button><button type="button" data-clarity="muddy" aria-pressed="false">Muddy</button>
         </div>
       </div>
       <div id="tips" class="advice"><p class="sum">Advice appears once the forecast loads.</p></div>
@@ -1356,7 +1409,7 @@ html.dark .ctiles>li.ctile.open{background:rgba(79,163,181,.08)}
   </section>
 
   <section id="tab-map" role="tabpanel" aria-labelledby="tabbtn-map" hidden>
-    <h2 class="pagetitle">Pick a spot</h2>
+    <h1 class="pagetitle">Pick a spot</h1>
     <p class="hint">Tap a dam pin to select it. Tap anywhere else to drop a new pin, then name it and save it as one of your own spots.</p>
     <div class="coachwrap light" id="mapTipWrap"><div class="coachclip"><div class="coach" role="note"><span class="coachico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/></svg></span><p><strong>Tip.</strong> Tap anywhere on the map to drop a pin, then name it and save it as your own spot. Tap a dam pin to select that dam instead.</p><button class="coachx" type="button" data-tip="map" data-wrap="mapTipWrap" aria-label="Dismiss tip"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div></div>
     <div id="map" role="application" aria-label="Map of South African bass fishing dams and your saved spots"></div>
@@ -1402,7 +1455,7 @@ html.dark .ctiles>li.ctile.open{background:rgba(79,163,181,.08)}
   </section>
 
   <section id="tab-log" role="tabpanel" aria-labelledby="tabbtn-log" hidden>
-    <h2 class="pagetitle">Catch log</h2>
+    <h1 class="pagetitle">Catch log</h1>
     <p class="hint">Record each session to compare forecasts with real results. Logs stay in this browser on this device.</p>
     <div class="block logform">
     <div class="loggrid">
@@ -1425,7 +1478,7 @@ html.dark .ctiles>li.ctile.open{background:rgba(79,163,181,.08)}
   </section>
 
   <section id="tab-settings" role="tabpanel" aria-labelledby="tabbtn-settings" hidden>
-    <h2 class="pagetitle">Settings</h2>
+    <h1 class="pagetitle">Settings</h1>
     <p class="hint">Saved on this device and applied straight away.</p>
 
     <section class="block setblock" aria-labelledby="setFishTitle">
@@ -1578,7 +1631,9 @@ html.dark .ctiles>li.ctile.open{background:rgba(79,163,181,.08)}
     </section>
   </section>
 
-  <p class="foot">Weather from Open-Meteo. A personal, non-commercial prototype: scores are experimental and not a promise of fish. Check local weather and water safety before you go.</p>
+  </main>
+
+  <footer class="foot">Weather from Open-Meteo. A personal, non-commercial prototype: scores are experimental and not a promise of fish. Check local weather and water safety before you go.</footer>
 </div>
 
 

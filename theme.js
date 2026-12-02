@@ -5,6 +5,9 @@
     var t = s.theme === 'light' || s.theme === 'dark' ? s.theme : 'auto';
     var dark = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     if (dark) document.documentElement.classList.add('dark');
+    // Status bar colour: index.html has one theme-color tag per system scheme; the app's own choice wins.
+    var metas = document.querySelectorAll('meta[name="theme-color"]');
+    for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', dark ? '#0E2229' : '#EDF1EF');
     if (s.motion === true) document.documentElement.classList.add('reduce-motion');
   } catch (e) {}
 })();
