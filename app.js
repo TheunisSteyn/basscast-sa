@@ -2967,13 +2967,13 @@ function sheetBack(closeFn) {
   function build() {
     var sel = $('water'), groups = {}, order = [], spotItems = [];
     Array.prototype.forEach.call(sel.children, function (n) {
-      if (n.tagName === 'OPTION' && n.value !== 'custom') {
+      if (n.tagName === 'OPTION' && n.value && n.value !== 'custom') {
         var p = n.value.split(',');
         var key = REGION_NAME[regionFor(Number(p[0]), Number(p[1]))];
         if (!groups[key]) { groups[key] = []; order.push(key); }
         groups[key].push({ v: n.value, t: n.textContent });
       } else if (n.tagName === 'OPTGROUP') {
-        Array.prototype.forEach.call(n.children, function (o) { spotItems.push({ v: o.value, t: o.textContent }); });
+        Array.prototype.forEach.call(n.children, function (o) { if (o.value) spotItems.push({ v: o.value, t: o.textContent }); });
       }
     });
     var cur = currentVal();
