@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#EDF1EF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E2229" media="(prefers-color-scheme: dark)">
 <title>BassCast SA</title>
-<meta name="description" content="Bass fishing conditions, best fishing windows and bait advice for South African dams.">
+<meta name="description" content="When to fish, where to start and what to throw on South African bass dams. Hourly scores from water temperature, fronts, light and wind.">
 <!-- Installable app (PWA). All paths are relative so they work under /basscast-sa/ on GitHub Pages. -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
@@ -1080,7 +1080,7 @@ details.more>summary,.howitem summary{padding:10px 0;min-height:var(--tap)}
 
   /* map tab: shorter map so the actions land in the thumb zone; stacked full-width buttons */
   #map{height:calc(100vh - var(--nav-h) - 264px);height:calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom) - 264px);min-height:300px;max-height:460px}
-  /* the map tip repeats the hint above it, so one line is enough on a phone */
+  /* the map tip is one short line on a phone */
   #mapTipWrap .coach{align-items:center;padding-top:4px;padding-bottom:4px}
   #mapTipWrap .coach p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pick{flex-direction:column;align-items:stretch}
@@ -1192,12 +1192,12 @@ html:not(.dark) .fill{box-shadow:inset 0 2px 0 rgba(18,38,46,.35)}
   <div class="where" hidden>
     <label for="water">Fishing spot</label>
     <select id="water">
-      <option value="" selected disabled>Select spot</option>
+      <option value="" selected disabled>Pick a spot</option>
       <!-- Dam options are built from the dams list in the script, so it is the only place to add or edit a dam. -->
       <option value="custom">Spot from the map</option>
     </select>
   </div>
-  <div id="status" class="status" role="status">Select a spot to see today&rsquo;s best fishing window.</div>
+  <div id="status" class="status" role="status">Pick a dam to see when to be on the water today.</div>
   <button class="btn ghost retry" id="retryLoad" type="button" hidden>Try again</button>
 
   <main id="main">
@@ -1224,10 +1224,10 @@ html:not(.dark) .fill{box-shadow:inset 0 2px 0 rgba(18,38,46,.35)}
       </svg>
       <div class="intro">
         <h1>BassCast SA</h1>
-        <p class="purpose">Water temperature, fronts, light and wind, scored for South African bass waters.</p>
+        <p class="purpose">Water temperature, fronts, light and wind, turned into an hourly bass score for SA dams.</p>
         <p class="support">Pick a dam or drop a pin to see today&rsquo;s best fishing window.</p>
-        <div class="introspot"><button class="spotpill" type="button" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="js-spotname">Select spot</span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-        <div class="coachwrap" id="spotTipWrap"><div class="coachclip"><div class="coach" role="note"><span class="coachico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/></svg></span><p><strong>Start here.</strong> Tap <em>Select spot</em> to pick a dam or one of your saved spots. You can also drop your own pin on the Map tab.</p><button class="coachx" type="button" data-tip="spot" data-wrap="spotTipWrap" aria-label="Dismiss tip"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div></div>
+        <div class="introspot"><button class="spotpill" type="button" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="js-spotname">Pick a spot</span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="coachwrap" id="spotTipWrap"><div class="coachclip"><div class="coach" role="note"><span class="coachico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/></svg></span><p><strong>Start here.</strong> Tap <em>Pick a spot</em> to choose a dam or one of your saved spots. You can also drop your own pin on the Map tab.</p><button class="coachx" type="button" data-tip="spot" data-wrap="spotTipWrap" aria-label="Dismiss tip"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div></div>
         </div>
         <div class="recents on-dark" id="recentsIntro" hidden></div>
         <div class="introactions">
@@ -1255,15 +1255,15 @@ html:not(.dark) .fill{box-shadow:inset 0 2px 0 rgba(18,38,46,.35)}
         <p class="skelnote" id="skelNote"></p>
       </div>
       <div class="live">
-      <div class="herobar"><button class="spotpill" type="button" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="js-spotname">Select spot</span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="heroacts"><button class="iconbtn" id="share" type="button" aria-label="Share this forecast" title="Share this forecast"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/></svg></button><button class="iconbtn" id="load" type="button" aria-label="Refresh forecast" title="Refresh forecast"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></div></div>
+      <div class="herobar"><button class="spotpill" type="button" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="js-spotname">Pick a spot</span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="heroacts"><button class="iconbtn" id="share" type="button" aria-label="Share this forecast" title="Share this forecast"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/></svg></button><button class="iconbtn" id="load" type="button" aria-label="Refresh forecast" title="Refresh forecast"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></div></div>
       <div class="coachwrap" id="liveTipWrap"><div class="coachclip"><div class="coach" role="note"><span class="coachico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/></svg></span><p><strong>Tip.</strong> Tap the spot name to switch dams or saved spots. You can drop your own pin on the Map tab and keep notes on it.</p><button class="coachx" type="button" data-tip="live" data-wrap="liveTipWrap" aria-label="Dismiss tip"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div></div>
-      <p class="place" id="placeTag">Choose a spot</p>
+      <p class="place" id="placeTag">Pick a spot</p>
       <h1 id="bestWindow">Checking conditions</h1>
       <div class="verdict">
         <span class="score" id="dailyScore"><span class="num">&ndash;</span><span class="of">out of 100</span></span>
         <span id="quality">Waiting for the forecast</span>
       </div>
-      <p class="reason" id="windowReason">Your fishing outlook appears here once the forecast loads.</p>
+      <p class="reason" id="windowReason">Where to start, and why, shows here once the forecast is in.</p>
       <p class="owarn" id="outlookWarn" role="note" hidden></p>
       <div class="startwith" id="startWith" hidden></div>
       <button class="olink" id="toGuide" type="button">All baits and techniques<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -1410,8 +1410,8 @@ html:not(.dark) .fill{box-shadow:inset 0 2px 0 rgba(18,38,46,.35)}
 
   <section id="tab-map" role="tabpanel" aria-labelledby="tabbtn-map" hidden>
     <h1 class="pagetitle">Pick a spot</h1>
-    <p class="hint">Tap a dam pin to select it. Tap anywhere else to drop a new pin, then name it and save it as one of your own spots.</p>
-    <div class="coachwrap light" id="mapTipWrap"><div class="coachclip"><div class="coach" role="note"><span class="coachico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/></svg></span><p><strong>Tip.</strong> Tap anywhere on the map to drop a pin, then name it and save it as your own spot. Tap a dam pin to select that dam instead.</p><button class="coachx" type="button" data-tip="map" data-wrap="mapTipWrap" aria-label="Dismiss tip"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div></div>
+    <p class="hint">Tap a dam pin to load it, or tap open water to drop your own pin.</p>
+    <div class="coachwrap light" id="mapTipWrap"><div class="coachclip"><div class="coach" role="note"><span class="coachico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/></svg></span><p><strong>Tip.</strong> Name a pin to save it.</p><button class="coachx" type="button" data-tip="map" data-wrap="mapTipWrap" aria-label="Dismiss tip"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div></div>
     <div id="map" role="application" aria-label="Map of South African bass fishing dams and your saved spots"></div>
     <div class="maplegend">
       <span class="k"><i class="k-dam"></i>Dams</span>
@@ -1494,7 +1494,7 @@ html:not(.dark) .fill{box-shadow:inset 0 2px 0 rgba(18,38,46,.35)}
         </div>
       </div>
       <div class="setrow">
-        <div class="settext"><span class="setlabel" id="lblAngler">How you fish</span><p class="setsub">Tailors the &ldquo;Where to fish&rdquo; advice.</p></div>
+        <div class="settext"><span class="setlabel" id="lblAngler">How you fish</span><p class="setsub">Changes the &ldquo;Where to fish&rdquo; advice for bank or boat.</p></div>
         <div class="segctl" role="group" aria-labelledby="lblAngler" data-setting="angler">
           <button type="button" data-v="both">Both</button><button type="button" data-v="bank">Bank</button><button type="button" data-v="boat">Boat or kayak</button>
         </div>
@@ -1518,7 +1518,7 @@ html:not(.dark) .fill{box-shadow:inset 0 2px 0 rgba(18,38,46,.35)}
         <select id="setLayer" class="setselect"><option value="Map">Map</option><option value="Terrain">Terrain</option><option value="Satellite">Satellite</option><option value="Hybrid">Hybrid</option></select>
       </div>
       <div class="setrow">
-        <div class="settext"><label class="setlabel" for="setMotion">Reduce animations</label><p class="setsub">Turns off motion effects. Calmer and easier on the battery.</p></div>
+        <div class="settext"><label class="setlabel" for="setMotion">Reduce animations</label><p class="setsub">Stops the animations. Saves a bit of battery too.</p></div>
         <label class="switch"><input type="checkbox" id="setMotion" role="switch"><span aria-hidden="true"></span></label>
       </div>
       <div class="setrow">
@@ -1555,7 +1555,7 @@ html:not(.dark) .fill{box-shadow:inset 0 2px 0 rgba(18,38,46,.35)}
       <details class="howitem">
         <summary>What the app does</summary>
         <ul>
-          <li><strong>Forecast:</strong> a score out of 100 for today, your best fishing window, an hour-by-hour chart and the next 7 days. &ldquo;Go deeper&rdquo; explains what is behind the score and how to fish it.</li>
+          <li><strong>Forecast:</strong> a score out of 100 for today, your best fishing window, an hour-by-hour chart and the next 7 days. &ldquo;More detail&rdquo; shows the figures behind the score.</li>
           <li><strong>Map:</strong> pick one of the dams or drop your own pin, then save it as a spot with notes.</li>
           <li><strong>Catch log:</strong> record your sessions. Each one is saved with its forecast score, so over time you can see how the score matches what you actually catch.</li>
           <li><strong>Settings:</strong> your home spot, units, how you fish, appearance and backups.</li>
@@ -1581,7 +1581,7 @@ html:not(.dark) .fill{box-shadow:inset 0 2px 0 rgba(18,38,46,.35)}
       <details class="howitem">
         <summary>Day score and best window</summary>
         <ul>
-          <li><strong>Day score:</strong> the average of the day&rsquo;s best 4 daylight hours, so a great morning makes a great day.</li>
+          <li><strong>Day score:</strong> the average of the day&rsquo;s best 4 daylight hours. One strong session is enough for a good day score.</li>
           <li><strong>Best window:</strong> the top-scoring daylight hour, stretched to as much as 3 hours when the hours beside it score almost as well.</li>
           <li><strong>Bands:</strong> Bad under 40, Slow 40&ndash;54, Medium 55&ndash;67, Good 68&ndash;79 and Excellent 80 and up. The Score guide on the Forecast tab explains each one.</li>
         </ul>
@@ -1633,7 +1633,7 @@ html:not(.dark) .fill{box-shadow:inset 0 2px 0 rgba(18,38,46,.35)}
 
   </main>
 
-  <footer class="foot">Weather from Open-Meteo. A personal, non-commercial prototype: scores are experimental and not a promise of fish. Check local weather and water safety before you go.</footer>
+  <footer class="foot">Weather from Open-Meteo. A personal, non-commercial prototype. Check local weather and water safety before you go.</footer>
 </div>
 
 
@@ -1641,7 +1641,7 @@ html:not(.dark) .fill{box-shadow:inset 0 2px 0 rgba(18,38,46,.35)}
   <div class="sheetback" data-close="1"></div>
   <div class="sheetcard" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
     <div class="sheethead">
-      <h2 id="pickerTitle">Select spot</h2>
+      <h2 id="pickerTitle">Pick a spot</h2>
       <button class="iconbtn dark" type="button" data-close="1" aria-label="Close">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
@@ -1681,15 +1681,10 @@ html:not(.dark) .fill{box-shadow:inset 0 2px 0 rgba(18,38,46,.35)}
   <div class="installhead">
     <img src="icons/icon-192.png" width="44" height="44" alt="">
     <div>
-      <h2 id="installTitle">Take BassCast SA with you</h2>
-      <p>Install the app for quick access to fishing conditions, bait recommendations and supported offline features.</p>
+      <h2 id="installTitle">Add BassCast to your home screen</h2>
+      <p>Opens like an app. Your last forecast and spots work with no signal.</p>
     </div>
   </div>
-  <ul class="installperks" aria-label="Benefits">
-    <li>Opens from your home screen</li>
-    <li>Full-screen app view</li>
-    <li>Last forecast &amp; spots offline</li>
-  </ul>
   <div class="installhelp" id="installHelp" aria-live="polite" hidden></div>
   <div class="installbtns">
     <button class="btn" id="installGo" type="button" aria-controls="installHelp">Install BassCast SA</button>

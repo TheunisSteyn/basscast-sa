@@ -358,7 +358,7 @@
     n.id = 'mapOffline';
     n.className = 'mapoffline';
     n.setAttribute('role', 'status');
-    n.textContent = 'You’re offline. Map tiles need a connection, so parts of the map may be blank or out of date. Your saved spots and last forecast still work.';
+    n.textContent = 'No signal. Map tiles need a connection, so parts of the map may be blank or out of date. Your saved spots and last forecast still work.';
     map.parentNode.insertBefore(n, map);
   }
 

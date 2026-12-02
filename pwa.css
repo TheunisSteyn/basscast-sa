@@ -18,11 +18,8 @@ html.dark .installcard{background:var(--paper);border-color:var(--line)}
 
 .installhead{display:flex;gap:12px;align-items:flex-start}
 .installhead img{flex:none;width:44px;height:44px;border-radius:var(--r-sm);box-shadow:0 0 0 1px var(--line)}
-.installhead h2{margin:0 0 3px;font:800 var(--fs-lg)/1.2 var(--display);letter-spacing:-.015em;color:var(--ink)}
+.installhead h2{margin:0 0 3px;font:800 var(--fs-lg)/1.2 var(--display);letter-spacing:-.015em;color:var(--ink);text-wrap:balance}
 .installhead p{margin:0;font-size:var(--fs-md);line-height:1.4;color:var(--muted)}
-
-.installperks{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0;list-style:none}
-.installperks li{font-size:var(--fs-xs);font-weight:700;padding:3px 10px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--paper);color:var(--ink)}
 
 .installhelp{margin:12px 0 0;padding:11px 13px;border-radius:var(--r-md);background:var(--paper);border:1px solid var(--line);font-size:var(--fs-sm);line-height:1.45;color:var(--ink)}
 .installhelp[hidden]{display:none}
@@ -39,7 +36,6 @@ html.dark .installcard{background:var(--paper);border-color:var(--line)}
 /* Short screens (phones, landscape): a compact card that leaves the score in view. */
 @media (max-height:720px){
   .installcard{padding:12px}
-  .installperks{display:none}
   .installhead{gap:10px}
   .installhead img{width:36px;height:36px}
   .installhead h2{font-size:var(--fs-base);margin-bottom:2px}

@@ -141,13 +141,13 @@ function updatePressureGauge(hPa, deltaP) {
   if (deltaP != null && Number.isFinite(deltaP)) {
     if (deltaP <= -4) {
       kind = 'fall'; label = 'Falling fast';
-      text = 'Pressure is dropping quickly (often ahead of a front). Bass frequently feed more actively — cover water with reaction baits and expect changing conditions.';
+      text = 'Pressure is dropping quickly (often ahead of a front). Bass often feed harder ahead of a front. Cover water with reaction baits.';
     } else if (deltaP <= -1.5) {
       kind = 'fall'; label = 'Falling';
       text = 'Pressure is falling. Many anglers see a better bite with moving baits along banks and cover.';
     } else if (deltaP >= 4) {
       kind = 'rise'; label = 'Rising fast';
-      text = 'Pressure is climbing sharply (common after a front). Fish often tighten to cover and get fussy — slow down, downsize and fish close to structure.';
+      text = 'Pressure is climbing sharply (common after a front). Fish tuck into cover and go fussy after a front. Slow down and fish a finesse bait on the structure.';
     } else if (deltaP >= 1.5) {
       kind = 'rise'; label = 'Rising';
       text = 'Pressure is rising. The bite may be tougher at first and improve as conditions settle.';
@@ -329,7 +329,7 @@ function seasonStage(month, tw, tr) {
   const spring = month >= 8 && month <= 11, autumn = month >= 3 && month <= 5;
   if (spring && tw >= 14 && tw < 19 && tr >= -0.3) return { key: 'prespawn', label: 'Pre-spawn', mod: 4, note: 'Water is warming through the mid to high teens, the pre-spawn feed. Bass push into sheltered, sun-facing bays and feed hard.' };
   if (spring && tw >= 19 && tw < 24) return { key: 'spawn', label: 'Spawn', mod: 0, note: 'Water is in the spawning range. Many bass are on beds, guarding rather than feeding, so expect patchy bites and release spawners quickly.' };
-  if ((month === 11 || month === 12) && tw >= 24) return { key: 'postspawn', label: 'Post-spawn', mod: -2, note: 'Early summer after the spawn. Recovering fish can be lethargic for a few weeks before the summer pattern settles.' };
+  if ((month === 11 || month === 12) && tw >= 24) return { key: 'postspawn', label: 'Post-spawn', mod: -2, note: 'Post-spawn. Bass coming off the beds can sulk for a few weeks before the summer pattern settles.' };
   if (autumn && tw >= 15 && tw <= 24 && tr <= 0.3) return { key: 'fall', label: 'Autumn feed', mod: 3, note: 'Water is cooling from summer highs. Bass follow baitfish and feed up before winter.' };
   if (tw < 13) return { key: 'winter', label: 'Winter', mod: 0, note: 'Cold water slows bass right down. Fish slowly and target the warmest part of the day.' };
   if (tw >= 27) return { key: 'summer', label: 'Summer heat', mod: 0, note: 'Warm water. Bass feed early and late and hold deeper or in shade through the middle of the day.' };
@@ -588,10 +588,10 @@ function pressureTrend(data, ref) {
 const PRESSURE_PATTERNS = {
   rising: { label: 'Rising steadily', kind: 'rise', text: 'Pressure has climbed steadily. That usually comes with clearing skies after unsettled weather. Bass can be slow at first; fish slower and tighter to cover, and expect the bite to improve as the weather settles.' },
   falling: { label: 'Falling steadily', kind: 'fall', text: 'Pressure has been falling steadily, the classic sign of a front approaching. Bass often feed well ahead of it, so cover water with moving baits while it lasts and keep an eye on the weather.' },
-  turnUp: { label: 'Changed direction: fell, now rising', kind: 'rise', text: 'Pressure fell and is now climbing again, which usually means a front has just passed. Expect a slower bite for a day or so: slow down, downsize and fish tight to cover, ideally in the warmest part of the day.' },
-  turnDown: { label: 'Changed direction: rose, now falling', kind: 'fall', text: 'After a rise, pressure has turned down, so a new weather system may be on its way. The bite often picks up as it falls, so this can be a good window.' },
+  turnUp: { label: 'Fell, now rising', kind: 'rise', text: 'Pressure fell and is now climbing again, which usually means a front has just passed. Expect a slower bite for a day or so: slow down, downsize and fish tight to cover, ideally in the warmest part of the day.' },
+  turnDown: { label: 'Rose, now falling', kind: 'fall', text: 'After a rise, pressure has turned down, so a new weather system may be on its way. The bite often picks up as it falls, so this can be a good window.' },
   fluct: { label: 'Fluctuating', kind: 'steady', text: 'Pressure has gone up and down without a clear trend. Let light, wind and water temperature guide you more than the barometer.' },
-  stable: { label: 'Relatively stable', kind: 'steady', text: 'Pressure has hardly changed over this period. Settled weather means bass should follow their normal light and temperature patterns.' }
+  stable: { label: 'Steady', kind: 'steady', text: 'Pressure has hardly changed over this period. Settled weather means bass should follow their normal light and temperature patterns.' }
 };
 
 function renderPressureTrend(data, ref, label) {
@@ -697,11 +697,11 @@ function renderWaterBox(ctx, day) {
 }
 
 const BANDS = [
-  { label: 'Bad',       lo: 0,  hi: 39,  t: 0,   note: 'A tough day. Go only if it is your one chance, and fish slowly and close to cover.' },
+  { label: 'Bad',       lo: 0,  hi: 39,  t: 0,   note: 'Tough going. Go only if it\'s your one chance, then fish slow and tight to cover.' },
   { label: 'Slow',      lo: 40, hi: 54,  t: 25,  note: 'Fish will feed, but expect to work for your bites. Downsize and be patient.' },
-  { label: 'Medium',    lo: 55, hi: 67,  t: 50,  note: 'A decent day. Expect steady fishing if you are on the right spots at the right time.' },
-  { label: 'Good',      lo: 68, hi: 79, t: 75, note: 'Active fish are likely. Worth planning your trip around this one.' },
-  { label: 'Excellent', lo: 80, hi: 100, t: 100, note: 'Prime conditions. Make time for this one and fish the best window hard.' }
+  { label: 'Medium',    lo: 55, hi: 67,  t: 50,  note: 'A decent day. Steady fishing if you\'re on the right spots at the right time.' },
+  { label: 'Good',      lo: 68, hi: 79, t: 75, note: 'Fish should be active. Worth planning a trip around.' },
+  { label: 'Excellent', lo: 80, hi: 100, t: 100, note: 'As good as it gets. Clear the diary and fish the best window hard.' }
 ];
 const bandOf = s => BANDS.find(b => s <= b.hi) || BANDS[BANDS.length - 1];
 function quality(s) { return bandOf(safeNum(s, 0)).label; }
@@ -869,10 +869,10 @@ let chosenName = '';
 let loadedSel = null;
 let placeDate = '';
 function setPlaceTag() {
-  $('placeTag').textContent = placeDate || 'Choose a spot';
+  $('placeTag').textContent = placeDate || 'Pick a spot';
   // The hero names the spot its forecast belongs to; the intro names the spot picked so far.
   document.querySelectorAll('.js-spotname').forEach(el => {
-    el.textContent = (loadedSel && el.closest('.herobar') ? loadedSel.name : chosenName) || 'Select spot';
+    el.textContent = (loadedSel && el.closest('.herobar') ? loadedSel.name : chosenName) || 'Pick a spot';
   });
 }
 
@@ -1091,7 +1091,7 @@ function scoreLure(L, k) {
   if (k.pre) { if (L.cat === 'moving') add(10, 'bass often feed hard ahead of a front, so cover water'); else if (L.cat === 'top') add(4); }
   // season and spawn stage
   const st = STAGE_PICKS[k.stage];
-  if (st && st.includes(L.id)) add(10, { prespawn: 'a classic pre-spawn bait', spawn: 'good for bedding fish', postspawn: 'suits post-spawn fish feeding up', fall: 'matches the autumn baitfish feed', winter: 'a proven cold-water bait', summer: 'reaches summer fish' }[k.stage]);
+  if (st && st.includes(L.id)) add(10, { prespawn: 'a classic pre-spawn bait', spawn: 'good for bedding fish', postspawn: 'suits post-spawn fish feeding up', fall: 'matches the autumn baitfish feed', winter: 'a proven cold-water bait', summer: 'gets down to summer fish holding deep' }[k.stage]);
   // bank or boat
   if (k.angler === 'bank' && (L.id === 'deepcrank' || L.id === 'dropshot')) add(-12);
   return { L, s, why: why.sort((p, q) => q[0] - p[0]).map(x => x[1]) };
@@ -1159,7 +1159,7 @@ function retrieveFor(L, k) {
     buzz: 'Start winding before it lands and keep it just fast enough to stay up and gurgling, running it tight along cover',
     frog: 'Skip it under shade or onto the mat, then twitch it across with pauses in the open holes. Wait until the line moves off before you set the hook',
     spinner: 'Let it sink to the depth you want, then slow-roll it just fast enough to feel the blades thump, bumping it into cover',
-    chatter: 'Use a steady retrieve with the odd rip and pause. When it touches weed, snap it free, because that is when bites come',
+    chatter: 'Steady retrieve with the odd rip and pause. When it ticks weed, rip it free. That\'s when the bites come',
     squarebill: 'Wind it steadily so it digs and deflects off rocks and wood, with a short pause after each bump',
     midcrank: 'Wind quickly at first to get it down, then keep it ticking the bottom or rocks, pausing when it deflects',
     deepcrank: 'Make long casts and crank hard to reach depth, then keep it digging along the drop-off',
@@ -1219,10 +1219,10 @@ function buildAdvice(c) {
   const sky = b.cloud >= 60 ? 'overcast' : b.cloud < 30 ? 'bright' : 'partly cloudy';
   const where = c.region === 'sa' ? '' : ' in ' + REGION_PHRASE[c.region];
   const outlook = b.score >= 68
-    ? "Conditions favour an active bite: cover water first, then slow down on the best cover."
+    ? "Fish should be active. Cover water with moving baits first, then slow down on the best cover."
     : b.score < 55
-      ? "Expect a tougher bite: fish slowly, downsize and stay on high-percentage cover."
-      : "Expect a fair bite: start with a search bait and adjust to what the fish tell you.";
+      ? "Expect a tough bite. Slow down, downsize and stay on the best cover."
+      : "Expect a fair bite. Start with a search bait and let the fish tell you what they want.";
   const wtxt = c.waterSrc === 'measured' ? `water ${c.water.toFixed(1)}°C as you measured it` : c.waterSrc === 'adjusted' ? `water about ${Math.round(c.water)}°C from your reading` : `water about ${Math.round(c.water)}°C`;
   const summary = `${c.season} day${where}, ${wtxt} (${phase}) and ${sky} skies. ${outlook}`;
 
@@ -1256,7 +1256,7 @@ function buildAdvice(c) {
     ],
     warm: [
       "Topwater early and late (walking bait, popper, buzzbait), then swim jigs, spinnerbaits and Texas-rigged worms as the sun climbs.",
-      "Kurper-coloured swimbaits and crankbaits (bluegill and bream patterns) suit most SA dams."
+      "Kurper patterns on swimbaits and crankbaits are hard to beat on most SA dams."
     ],
     hot: [
       "Topwater and buzzbaits at first light, then Carolina rigs, drop shots and big worms on deeper structure.",
@@ -1264,12 +1264,12 @@ function buildAdvice(c) {
     ]
   }[phase].slice();
 
-  if (b.cloud >= 60) throwItems.push("Overcast helps: fish roam shallower and chase. Cover water with spinnerbaits, chatterbaits and crankbaits in brighter or darker colours.");
+  if (b.cloud >= 60) throwItems.push("Cloud cover helps. Bass roam shallower and chase, so cover water with spinnerbaits, chatterbaits and crankbaits.");
   else if (b.cloud < 30) throwItems.push("Bright and clear: fish tuck into shade and deeper cover. Use natural, translucent colours, smaller baits and longer pauses.");
   else throwItems.push("Mixed light: start with a search bait, then slow down with a jig or worm on the best cover.");
   const clar = clarityIndex(c.clarity || 'slight');
   throwItems.push([
-    'Clear water: natural, translucent colours, lighter line and longer casts. Finesse baits and jerkbaits shine.',
+    'Clear water: natural, translucent colours, lighter line and longer casts. Finesse baits and jerkbaits get the bites.',
     'Slightly stained water: natural colours with a touch of chartreuse or flash. Most baits work.',
     'Stained water: brighter or darker solid colours and baits with vibration or rattles, such as spinnerbaits, chatterbaits and squarebills.',
     'Muddy water: black and blue or chartreuse, big thumping blades and rattles. Fish shallower and closer to cover.'
@@ -1282,10 +1282,10 @@ function buildAdvice(c) {
   if (lowLight) timing.push("Your best window sits around first or last light. Fish shallow cover and flats with topwater and shallow reaction baits, then move deeper as the light climbs.");
   else timing.push("Your best window falls in the middle of the day. Expect fish tight to shade or deeper structure, and favour the cloudier or windier hours.");
 
-  if (b.wind < 5) timing.push("Calm: make long casts and stay quiet. Topwater and finesse baits work, and sound carries, so keep boat noise and your shadow off the water.");
+  if (b.wind < 5) timing.push("Flat calm. Make long casts and keep it quiet: sound carries, so keep boat noise down and your shadow off the water. Topwater and finesse baits both work.");
   if (b.h && Number.isFinite(b.h.wind_direction_10m) && b.wind >= 5) timing.push(windCallFor(b.wind, b.h.wind_direction_10m));
   if (b.wind >= 5) {
-    if (b.wind <= 18) timing.push("A light to moderate breeze is ideal. Fish the wind-blown bank with spinnerbaits or crankbaits" + (settings.angler === 'bank' ? "." : ", and drift a boat with a drogue."));
+    if (b.wind <= 18) timing.push("A light to moderate breeze pushes bait onto the wind-blown bank. Fish it with spinnerbaits or crankbaits" + (settings.angler === 'bank' ? "." : ", and drift a boat with a drogue."));
     else timing.push("Strong wind: fish sheltered coves and the lee side, use 3/8 to 1/2 oz baits and heavier line to keep contact" + (settings.angler === 'bank' ? "." : ", and take care in a boat."));
   }
 
@@ -1294,7 +1294,7 @@ function buildAdvice(c) {
   else if (b.preF > 0.3) timing.push("Pressure is falling ahead of a change. Bass often feed hard before a front, so cover water with moving baits while it lasts.");
   if (c.deltaP != null && !(b.postF > 0.3 || b.preF > 0.3)) {
     if (c.deltaP <= -4) timing.push("Pressure is dropping fast. Fish often feed ahead of a front, so cover water with reaction baits and expect conditions to change quickly.");
-    else if (c.deltaP <= -2) timing.push("Pressure is falling steadily, which anglers usually read as a good sign. Fish moving baits.");
+    else if (c.deltaP <= -2) timing.push("Pressure is falling steadily, usually a good sign. Throw moving baits and cover water.");
     else if (c.deltaP >= 4) timing.push("Pressure is climbing fast. Fish usually tighten to cover and get fussy, so slow down, downsize and fish close to structure.");
     else if (c.deltaP >= 2) timing.push("Pressure is rising. The bite may be tougher at first and improve as it settles.");
     else timing.push("Pressure is steady, so fish should follow normal light and temperature patterns.");
@@ -1363,7 +1363,7 @@ const firstSentence = t => { const m = String(t || '').match(/^.*?[.!?](\s|$)/);
 const WARN_ICON = '<svg class="owico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5M12 17h.01"/></svg>';
 function renderOutlook(c, adv) {
   const rec = adv.lures, top = rec && rec.picks[0], k = rec ? rec.k : null, b = c.best, s = c.dayScore;
-  const lead = s >= 80 ? 'Conditions look excellent' : s >= 68 ? 'Conditions look promising' : s >= 55 ? 'Conditions look fair' : s >= 40 ? 'Expect a slow bite' : 'Expect a tough day';
+  const lead = s >= 80 ? 'A day to make time for' : s >= 68 ? 'Fish should be on the feed' : s >= 55 ? 'A fair day on the water' : s >= 40 ? 'Expect to work for your bites' : 'A tough day on the water';
   const why = [];
   if (k && k.post) why.push('a cold front has just passed');
   else if (k && k.pre) why.push('pressure is falling ahead of a change');
@@ -1495,7 +1495,7 @@ async function load(opts) {
     } catch (netErr) {
       throw Error(netErr && netErr.name === 'AbortError'
         ? 'The weather service took too long to answer. Try Refresh in a moment.'
-        : 'Could not reach the weather service. Check your connection and try Refresh. If this is a preview, open the file in a normal browser.');
+        : 'No connection to the weather service. Check your signal and try Refresh.');
     } finally {
       clearTimeout(timer);
     }
@@ -1625,12 +1625,12 @@ async function load(opts) {
     if (offlineAt) {
       const d = offlineAt, sameDay = localISODate(d) === localISODate(new Date());
       const stamp = (sameDay ? '' : d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' }) + ' ') + d.toTimeString().slice(0, 5);
-      setStatus(`Offline, last updated ${stamp}. Showing the saved forecast.`, false, 'offline');
+      setStatus(`No signal. Showing the forecast saved ${stamp}.`, false, 'offline');
     } else setStatus(`Forecast ready for ${placeDate}. Times are in ${data.timezone || 'local time'}.`, false, 'ready');
   } catch (e) {
     if (seq !== loadSeq) return;
     console.error('BassCast load error:', e);
-    setStatus(e && e.message ? e.message : 'Something went wrong loading the forecast.', true);
+    setStatus(e && e.message ? e.message : 'The forecast did not load. Try Refresh in a moment.', true);
   } finally {
     if (seq === loadSeq) { btn.disabled = false; loadingSel = null; }
   }
@@ -2242,10 +2242,10 @@ function updateLogForecast() {
   const d = $('resultDate').value;
   const info = dayInfo[d];
   $('logForecast').textContent = info && loadedSel && !logMatchesLoaded($('logSpot').value)
-    ? `The forecast on screen is for ${loadedSel.name}. Sessions at other spots are saved without a score.`
+    ? `This forecast is for ${loadedSel.name}. Sessions logged at other spots are saved without a score.`
     : info
     ? `Forecast for ${d}: score ${info.avg}, ${info.window ? 'best window ' + info.window : 'best hour ' + info.best}. It will be saved with this session.`
-    : 'No score for this date yet. Scores cover the past 7 days and the next 7 once a spot is chosen, so older sessions are saved without one.';
+    : 'No score for this date yet. Scores cover the past 7 days and the next 7 once you pick a spot, so older sessions are saved without one.';
 }
 
 let logShowAll = false;
@@ -2346,7 +2346,7 @@ function renderLogSummary(a) {
     `<div class="lstat"><b>${safeNum(best.count) > 0 ? safeNum(best.count) : '–'}</b><span>${safeNum(best.count) > 0 ? 'Best session, ' + esc(fmtLogDate(best.date)) : 'Best session'}</span></div>` +
     '</div>';
   const note = unscored > 0
-    ? `<p class="fine">${plural(unscored, 'session')} without a forecast score ${unscored === 1 ? 'is' : 'are'} left out of the forecast comparison. Scores are saved for dates inside the seven-day forecast, once a spot is chosen.</p>`
+    ? `<p class="fine">${plural(unscored, 'session')} without a forecast score ${unscored === 1 ? 'is' : 'are'} left out of the forecast comparison. Scores are saved for dates inside the seven-day forecast, once you pick a spot.</p>`
     : '';
 
   // Patterns from the user's own tags (these do not need forecast scores)
@@ -2402,7 +2402,7 @@ function renderLogSummary(a) {
     const dots = [0, 1, 2, 3, 4].map(i => `<i class="${i < scored.length ? 'on' : ''}"></i>`).join('');
     box.innerHTML = '<div class="logsummary">' + stats + strongest +
       `<div class="logprog"><div class="emptydots" aria-label="${scored.length} of 5 scored sessions">${dots}<span>${scored.length} of 5 scored sessions</span></div>` +
-      `<p>${5 - scored.length === 1 ? 'One more scored session' : (5 - scored.length) + ' more scored sessions'} and your forecast comparison appears here. Every outing counts.</p></div>` +
+      `<p>${5 - scored.length === 1 ? 'One more scored session' : (5 - scored.length) + ' more scored sessions'} and your forecast comparison shows up here. Log the slow days too.</p></div>` +
       panels + note + '</div>';
     return;
   }
@@ -2443,9 +2443,9 @@ function renderLogSummary(a) {
 }
 
 const EMPTY_LOG = '<div class="empty"><div class="emptyicon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c3-5 8-7 12-5 2 1 4 3 6 5-2 2-4 4-6 5-4 2-9 0-12-5z"/><path d="M3 12l-1-4M3 12l-1 4"/><circle cx="16.5" cy="11" r=".8" fill="currentColor"/></svg></div>' +
-  '<div class="emptybody"><h2>Your first session starts the story</h2>' +
+  '<div class="emptybody"><h2>Log your first session</h2>' +
   '<p>Each session you log is saved next to its forecast score. After a few outings you can see how the scores compare with the bass you actually caught, and learn which days, times and techniques are worth planning around.</p>' +
-  '<ol class="emptysteps"><li>Choose a spot on the Forecast tab so the session can carry its score.</li><li>Fill in the date, bass caught and hours fished above. Tick a technique and time of day if you like.</li><li>Press Save session. Five scored sessions unlock the comparison.</li></ol>' +
+  '<ol class="emptysteps"><li>Pick a spot on the Forecast tab so the session can carry its score.</li><li>Fill in the date, bass caught and hours fished above. Tick a technique and time of day if you like.</li><li>Press Save session. After five scored sessions you can compare the forecast with your catches.</li></ol>' +
   '<div class="emptydots" aria-label="0 of 5 scored sessions logged"><i></i><i></i><i></i><i></i><i></i><span>0 of 5 scored sessions</span></div>' +
   '<button class="btn" id="emptyLogStart" type="button">Log a session</button></div></div>';
 
@@ -2499,7 +2499,7 @@ function renderSpotDetails() {
   const ss = sessionsForKey(key);
   const hist = $('sdHistory');
   if (!ss.length) {
-    hist.innerHTML = '<p class="hint">No sessions logged here yet. Log one from the Catch log tab and it will appear here.</p><button class="btn ghost" id="sdLog" type="button">Log a session here</button>';
+    hist.innerHTML = '<p class="hint">No sessions logged here yet. Log one and it shows up here.</p><button class="btn ghost" id="sdLog" type="button">Log a session here</button>';
   } else {
     const bass = ss.reduce((t, x) => t + safeNum(x.count), 0);
     hist.innerHTML = '<div class="logstats">' +
@@ -2712,8 +2712,8 @@ function renderContext(data, day, best, startH, endH, sunrise, sunset) {
       const swing = w.find(x => circDiff(x.d, first.d) >= 50);
       const sMin = Math.min(...w.map(x => x.s)), peak = w.reduce((m, x) => x.s > m.s ? x : m, w[0]);
       let body = windCallFor(best.wind, bd) + ' ';
-      if (swing) body += `From about ${hh(swing.h)} it turns to the ${compass(last.d)}, so the windblown shore moves to the ${BANK[compass(last.d + 180)]} side. `;
-      else body += 'The direction holds all day, so the same bank stays windblown. ';
+      if (swing) body += `From about ${hh(swing.h)} it turns to the ${compass(last.d)}, so the wind-blown bank moves to the ${BANK[compass(last.d + 180)]} side. `;
+      else body += 'The direction holds all day, so the same bank stays wind-blown. ';
       body += `Speed runs from ${windNum(sMin)} to ${fmtWind(peak.s)}, strongest around ${hh(peak.h)}.`;
       const arrow = `<svg class="windarrow" viewBox="0 0 40 40" style="transform:rotate(${Math.round(bd + 180)}deg)" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M20 6v26M12 24l8 8 8-8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
       cards.push({ label: 'Wind and banks', head: swing ? `${compass(first.d)} wind turning ${compass(last.d)}` : `${compass(bd)} wind, holding steady`, body, visual: arrow });
@@ -2738,7 +2738,7 @@ function renderContext(data, day, best, startH, endH, sunrise, sunset) {
         body = `Chance reaches 40% or more from ${hh(firstWet)} to ${hh(lastWet + 1)}, peaking at ${Math.round(peak.p)}% around ${hh(peak.h)}. `;
         body += firstWet >= endH ? 'Your best window comes before it, so fish it first. '
           : lastWet < startH ? 'It should clear before your best window. '
-          : 'It overlaps your best window: light rain can switch the bite on, but leave the water for thunder. ';
+          : 'It overlaps your best window. Light rain can switch the bite on, but get off the water at the first thunder. ';
         if (firstWet >= endH) body += 'Fish often feed up ahead of approaching weather.';
       }
       const bars = '<div class="rainbars" aria-hidden="true">' + rp.map(x => `<i style="height:${Math.max(6, x.p)}%"></i>`).join('') + '</div>';
@@ -2760,7 +2760,7 @@ function renderContext(data, day, best, startH, endH, sunrise, sunset) {
       let body = '';
       if (before != null) body += `Over the 6 hours up to your best hour pressure moved ${fmtD(before)}. `;
       if (after != null) body += `Over the 6 hours after it moves ${fmtD(after)}. `;
-      if (before != null && before <= -1.5 && after != null && after >= 1.5) body += 'That looks like a front passing: fish tend to feed ahead of it and tighten up behind it, so make this window count.';
+      if (before != null && before <= -1.5 && after != null && after >= 1.5) body += 'That looks like a front passing: fish tend to feed ahead of it and shut down behind it. This window is the one to fish.';
       else if (before != null && before <= -1.5) body += 'Falling pressure usually switches fish on. Fish moving baits and cover water.';
       else if (before != null && before >= 1.5) body += 'Pressure has been climbing, which can make fish fussy. Slow down, downsize and stay tight to cover.';
       else if (after != null && after <= -1.5) body += 'Pressure starts falling after your window, so the bite may improve later in the day.';
@@ -2926,7 +2926,7 @@ function setHero(state, line) {
       return;
     }
     if (phase === 'error') {
-      setHero('empty', 'We could not load the forecast just yet. Try Refresh in a moment.');
+      setHero('empty', 'The forecast did not come through. Try Refresh in a moment.');
     } else if (phase === 'loading') {
       setHero('loading', 'Reading the conditions at ' + chosenName + '\u2026');
     }
@@ -2941,7 +2941,7 @@ function setHero(state, line) {
   new MutationObserver(function () {
     if (heroState !== 'empty') return;
     $('introGo').hidden = !chosenName;
-    introLine(chosenName ? chosenName + ' is selected. Ready when you are.' : '');
+    introLine(chosenName ? chosenName + ' it is. Tap below for today’s window.' : '');
   }).observe($('placeTag'), { childList: true });
 })();
 $('introGo').addEventListener('click', function () { load(); });
@@ -3257,7 +3257,7 @@ function drawShareCanvas(d, canvas) {
     var wind = read('wind'), pr = read('pressure'), sr = read('sunrise'), ss = read('sunset');
     return {
       spot: spot,
-      date: date && date !== 'Choose a spot' ? date : '',
+      date: date && date !== 'Pick a spot' ? date : '',
       score: score, qual: qual, win: win,
       wind: wind && wind !== dash ? wind : '',
       pr: pr && pr !== dash ? pr : '',
@@ -3353,7 +3353,7 @@ function drawShareCanvas(d, canvas) {
   }
   function open(btn) {
     var d = collect();
-    if (!d) { toast('Load a forecast first, then share it'); return; }
+    if (!d) { toast('Pick a spot and load the forecast first'); return; }
     current = d;
     opener = btn;
     renderCard(d);
@@ -3378,7 +3378,7 @@ function drawShareCanvas(d, canvas) {
   $('shareCopy').addEventListener('click', function () {
     var p = payload();
     copyText(p.text + (p.url ? '\n' + p.url : '')).then(function (ok) {
-      toast(ok ? 'Copied. Ready to paste and share' : 'Could not copy on this browser');
+      toast(ok ? 'Copied. Paste it into WhatsApp or wherever you like' : 'Could not copy on this browser');
     });
   });
   function copyFallback(msg) {
@@ -3401,7 +3401,7 @@ function drawShareCanvas(d, canvas) {
       return navigator.share(data).then(function () { close(false); });
     }).catch(function (err) {
       if (err && err.name === 'AbortError') return;
-      copyFallback('Copied the summary. Ready to paste and share');
+      copyFallback('Copied the summary. Paste it into WhatsApp or wherever you like');
     });
   });
   $('shareSave').addEventListener('click', function () {
