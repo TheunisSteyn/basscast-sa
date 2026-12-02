@@ -765,11 +765,40 @@ function armTwice(btn, armedText, act) {
   setTimeout(() => { if (btn.isConnected && btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = label; } }, 3500);
 }
 
+// The clock is labelled SAST, so it shows South African time even on a phone set to another time zone.
+const SA_TZ = 'Africa/Johannesburg';
+// Date (YYYY-MM-DD) and hour (00-23) in a time zone. Falls back to SA time for a zone the browser does not know.
+function zonedNow(tz, d = new Date()) {
+  const parts = zone => {
+    const p = {};
+    new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+      .formatToParts(d).forEach(x => { p[x.type] = x.value; });
+    return { date: p.year + '-' + p.month + '-' + p.day, hour: p.hour };
+  };
+  try { return parts(tz || SA_TZ); } catch { return parts(SA_TZ); }
+}
 function updateClock() {
   const now = new Date();
-  $('liveDate').textContent = now.toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  $('liveTime').textContent = now.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' SAST';
+  $('liveDate').textContent = now.toLocaleDateString('en-ZA', { timeZone: SA_TZ, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  $('liveTime').textContent = now.toLocaleTimeString('en-ZA', { timeZone: SA_TZ, hour: '2-digit', minute: '2-digit', hour12: false }) + ' SAST';
+  if (!document.hidden) checkFreshForecast(false);
 }
+
+// A forecast left open past midnight, or opened again after a while, moves on to today by itself.
+let clockDay = '';
+function checkFreshForecast(onShow) {
+  const today = localISODate(new Date());
+  const newDay = !!clockDay && today !== clockDay;
+  const oldDay = clockDay;
+  clockDay = today;
+  if (newDay) {
+    if (!$('forecastDay').value || $('forecastDay').value < today) $('forecastDay').value = today;
+    if ($('resultDate').value === oldDay) { $('resultDate').value = today; updateLogForecast(); }
+  }
+  const old = onShow && lastFetch && Date.now() - lastFetch.at > 3600000;
+  if ((newDay || old) && loadedSel && lastFetch) load({ reload: true });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkFreshForecast(true); });
 
 /* ---------- tabs ---------- */
 const TABS = ['forecast', 'map', 'log', 'settings'];
@@ -813,10 +842,16 @@ TABS.forEach((n, i) => {
 let currentHours = [];
 let dayInfo = {};
 let chosenName = '';
+// The spot whose forecast is on screen. `selected` is the spot picked on the map or in the menu,
+// which can differ while a new pin is being placed. Score, clarity, water readings and shares follow loadedSel.
+let loadedSel = null;
 let placeDate = '';
 function setPlaceTag() {
   $('placeTag').textContent = placeDate || 'Choose a spot';
-  document.querySelectorAll('.js-spotname').forEach(el => { el.textContent = chosenName || 'Select spot'; });
+  // The hero names the spot its forecast belongs to; the intro names the spot picked so far.
+  document.querySelectorAll('.js-spotname').forEach(el => {
+    el.textContent = (loadedSel && el.closest('.herobar') ? loadedSel.name : chosenName) || 'Select spot';
+  });
 }
 
 function showHour(x) {
@@ -1273,7 +1308,7 @@ function buildAdvice(c) {
 let lastAdviceCtx = null;
 function renderAdvice(c) {
   lastAdviceCtx = c;
-  c.clarity = getClarity(selected);
+  c.clarity = getClarity(loadedSel);
   syncClarityControl(c.clarity);
   const adv = buildAdvice(c);
   $('tips').innerHTML = lureCardsHtml(adv.lures, c.clarity) +
@@ -1365,7 +1400,7 @@ document.querySelectorAll('.ctile .ctop').forEach(b => b.addEventListener('click
 $('toClarity').addEventListener('click', () => { jumpTo($('clarityBox')); const b = $('claritySeg').querySelector('[aria-pressed="true"]') || $('claritySeg').querySelector('button'); if (b) setTimeout(() => b.focus({ preventScroll: true }), 300); });
 /* measured water temperature controls */
 $('wtEdit').addEventListener('click', () => {
-  const m = getMeasured(selected, Number($('lat').value), Number($('lon').value));
+  const m = loadedSel && getMeasured(loadedSel, lastFetch.lat, lastFetch.lon);
   $('wtForm').hidden = false; $('wtMsg').textContent = '';
   $('wtInput').value = m ? m.v.toFixed(1) : '';
   $('wtInput').focus();
@@ -1375,7 +1410,7 @@ $('wtForm').addEventListener('submit', e => {
   e.preventDefault();
   const r = parseWaterInput($('wtInput').value);
   if (r.err) { $('wtMsg').textContent = r.err; $('wtInput').focus(); return; }
-  const ok = setMeasured(selected, Number($('lat').value), Number($('lon').value), { v: r.v, at: Date.now(), date: localISODate(new Date()) });
+  const ok = !!loadedSel && setMeasured(loadedSel, lastFetch.lat, lastFetch.lon, { v: r.v, at: Date.now(), date: localISODate(new Date()) });
   if (!ok) { $('wtMsg').textContent = 'This browser would not save the reading.'; return; }
   $('wtForm').hidden = true;
   load({ reuse: true });
@@ -1383,7 +1418,7 @@ $('wtForm').addEventListener('submit', e => {
 $('wtClear').addEventListener('click', e => {
   armTwice(e.currentTarget, 'Tap again to clear', () => {
     $('wtClear').textContent = 'Use estimate';
-    setMeasured(selected, Number($('lat').value), Number($('lon').value), null);
+    if (loadedSel) setMeasured(loadedSel, lastFetch.lat, lastFetch.lon, null);
     $('wtForm').hidden = true;
     load({ reuse: true });
     showToast('Back to the estimated water temperature');
@@ -1392,7 +1427,7 @@ $('wtClear').addEventListener('click', e => {
 $('claritySeg').addEventListener('click', e => {
   const b = e.target.closest('button[data-clarity]');
   if (!b) return;
-  setClarity(selected, b.dataset.clarity);
+  setClarity(loadedSel, b.dataset.clarity);
   if (lastAdviceCtx) renderAdvice(lastAdviceCtx); else syncClarityControl(b.dataset.clarity);
 });
 
@@ -1400,23 +1435,32 @@ let lastFetch = null;
 // Each load gets a number. If you switch spots while a forecast is still on its way, the older
 // answer is dropped when it arrives, so it can never be drawn under the newer spot's name.
 let loadSeq = 0;
-// opts.reuse re-scores the forecast already loaded (for example after you enter a water temperature) without fetching again.
+// A saved forecast whose last day is before today has nothing left to show for today.
+function forecastOutOfDate(data, today) {
+  const t = data && data.daily && data.daily.time;
+  return !t || !t.length || t[t.length - 1] < today;
+}
+// Without options, load() fetches the spot picked in `selected`. With a forecast on screen,
+// opts.reuse re-scores it (a day tap, a setting, a water temperature) without fetching again,
+// and opts.reload fetches it again. Both stay on the loaded spot even if another pin is picked.
 async function load(opts) {
   const seq = ++loadSeq;
   const btn = $('load');
+  const again = !!(opts && (opts.reuse === true || opts.reload === true) && loadedSel && lastFetch);
+  const sel = again ? loadedSel : selected;
   btn.disabled = true;
-  setStatus('Reading the conditions at ' + chosenName + '\u2026', false, 'loading');
+  setStatus('Reading the conditions at ' + (sel ? sel.name : chosenName) + '\u2026', false, 'loading');
   try {
-    const lat = Number($('lat').value);
-    const lon = Number($('lon').value);
+    const lat = again ? lastFetch.lat : Number($('lat').value);
+    const lon = again ? lastFetch.lon : Number($('lon').value);
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
       throw Error('Enter a valid latitude and longitude.');
     }
 
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m&daily=sunrise,sunset&past_days=7&forecast_days=7&timezone=auto`;
-    let data, offlineAt = null;
-    const reuse = !!(opts && opts.reuse === true && lastData && lastFetch && lastFetch.lat === lat && lastFetch.lon === lon);
-    if (reuse) { data = lastData; offlineAt = lastFetch.offlineAt; }
+    let data, offlineAt = null, fetchedAt = Date.now(), fresh = false;
+    const reuse = again && opts.reuse === true && !!lastData;
+    if (reuse) { data = lastData; offlineAt = lastFetch.offlineAt; fetchedAt = lastFetch.at; }
     else try {
     let res;
     const ctrl = new AbortController();
@@ -1439,19 +1483,26 @@ async function load(opts) {
     if (!raw || !raw.hourly || !raw.hourly.time || !raw.hourly.time.length) throw Error('Open-Meteo returned no hourly forecast.');
     data = cleanForecast(raw);
     if (!data) throw Error('Open-Meteo returned a forecast this app could not read.');
-    saveForecast(lat, lon, data);
+    fresh = true;
     } catch (fetchErr) {
       const c = cachedForecast(lat, lon);
       if (!c) throw fetchErr;
-      data = c.data; offlineAt = new Date(c.savedAt);
+      if (forecastOutOfDate(c.data, localISODate(new Date()))) {
+        const at = new Date(c.savedAt);
+        throw Error('Saved forecast is out of date (last updated ' + at.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' }) + '). Connect to refresh.');
+      }
+      data = c.data; offlineAt = new Date(c.savedAt); fetchedAt = c.savedAt;
     }
     if (seq !== loadSeq) return;   // a newer load has started; let it draw instead
+    // Saved only now, so an abandoned slow answer cannot replace the offline copy of the spot on screen.
+    if (fresh) saveForecast(lat, lon, data);
     if (!data.hourly || !data.hourly.time || !data.hourly.time.length) throw Error('Open-Meteo returned no hourly forecast.');
     if (!data.daily || !data.daily.time || !data.daily.time.length) throw Error('Open-Meteo returned no daily forecast.');
 
     // Scoring context: estimated water temperature, its trend and fronts, from the past week plus the forecast
-    const ctx = applyMeasured(buildContext(data), getMeasured(selected, lat, lon));
-    lastData = data; lastCtx = ctx; lastFetch = { lat, lon, offlineAt };
+    const ctx = applyMeasured(buildContext(data), getMeasured(sel, lat, lon));
+    lastData = data; lastCtx = ctx; lastFetch = { lat, lon, offlineAt, at: fetchedAt };
+    if (sel && loadedSel !== sel) { loadedSel = sel; $('logSpot').value = sel.name; }
     const firstFc = ctx.histDays;                         // index of today in the daily list
     const fcDays = data.daily.time.slice(firstFc);
     let day = $('forecastDay').value || fcDays[0];
@@ -1520,8 +1571,9 @@ async function load(opts) {
     const pm = data.hourly.pressure_msl;
     const deltaP = (best.i >= 6 && Number.isFinite(pm[best.i]) && Number.isFinite(pm[best.i - 6])) ? pm[best.i] - pm[best.i - 6] : null;
     let pRef = best.i, pLabel = 'At your best hour (' + time(best.h.time) + ')';
-    if (day === localISODate(new Date())) {
-      const nowKey = day + 'T' + String(new Date().getHours()).padStart(2, '0') + ':00';
+    const zNow = zonedNow(data.timezone);   // the forecast's hours are in the spot's own time zone, not the phone's
+    if (day === zNow.date) {
+      const nowKey = day + 'T' + zNow.hour + ':00';
       const ni = data.hourly.time.indexOf(nowKey);
       if (ni >= 0) { pRef = ni; pLabel = 'Now (' + nowKey.slice(11) + ')'; }
     }
@@ -1594,7 +1646,7 @@ $('week').addEventListener('click', e => {
   const b = e.target.closest('[data-day]');
   if (!b) return;
   $('forecastDay').value = b.dataset.day;
-  load();
+  load({ reuse: true });
 });
 $('hours').addEventListener('click', e => {
   const b = e.target.closest('.bar');
@@ -1796,6 +1848,7 @@ function applySelection(sel, opts = {}) {
   $('lon').value = sel.lon.toFixed(4);
   chosenName = sel.name;
   $('logSpot').value = sel.name;
+  updateLogForecast();
   setPlaceTag();
   $('mapPick').textContent = `${sel.name} (${sel.lat.toFixed(3)}, ${sel.lon.toFixed(3)})`;
   $('useMapLocation').disabled = false;
@@ -1812,6 +1865,9 @@ function applySelection(sel, opts = {}) {
     $('spotForm').hidden = true;
   }
   if (map && opts.move) map.setView([sel.lat, sel.lon], opts.zoom || 9);
+  // A dam or saved spot loads its forecast straight away, so the name on screen and the forecast always match.
+  // A new pin waits until "Show forecast" is tapped; until then the forecast stays with the loaded spot.
+  if (sel.kind !== 'free' && opts.load !== false) load();
 }
 
 function startFreeSpot(lat, lon, o = {}) {
@@ -1838,6 +1894,7 @@ function renameSpot(id, name) {
   sp.name = n;
   const ok = saveSpots();
   editingId = null;
+  if (loadedSel && loadedSel.kind === 'spot' && loadedSel.id === id) { loadedSel.name = n; setPlaceTag(); }
   if (selected && selected.kind === 'spot' && selected.id === id) {
     selected.name = n;
     chosenName = n;
@@ -1854,9 +1911,9 @@ function deleteSpot(id) {
   if (!sp) return;
   spots = spots.filter(x => x.id !== id);
   const ok = saveSpots();
-  if (selected && selected.kind === 'spot' && selected.id === id) {
-    selected = { kind: 'free', id: null, name: sp.name, lat: sp.lat, lon: sp.lon };
-  }
+  const asPin = { kind: 'free', id: null, name: sp.name, lat: sp.lat, lon: sp.lon };
+  if (selected && selected.kind === 'spot' && selected.id === id) selected = asPin;
+  if (loadedSel && loadedSel.kind === 'spot' && loadedSel.id === id) loadedSel = asPin;
   if (editingId === id) editingId = null;
   if (map) map.closePopup();
   refreshSpotUI();
@@ -2001,7 +2058,7 @@ $('mySpots').addEventListener('submit', e => {
 $('useMapLocation').addEventListener('click', () => {
   if (!selected) return;
   showTab('forecast');
-  load();
+  if (loadedSel !== selected) load();
 });
 
 $('applyCoords').addEventListener('click', () => {
@@ -2032,12 +2089,11 @@ function onWaterChange(fetchNow) {
   if (v.startsWith('spot:')) {
     const sp = spots.find(x => x.id === v.slice(5));
     if (!sp) return;
-    applySelection({ kind: 'spot', id: sp.id, name: sp.name, lat: sp.lat, lon: sp.lon }, { move: true });
+    applySelection({ kind: 'spot', id: sp.id, name: sp.name, lat: sp.lat, lon: sp.lon }, { move: true, load: fetchNow });
   } else {
     const p = v.split(',');
-    applySelection({ kind: 'dam', name: p[2], lat: Number(p[0]), lon: Number(p[1]) }, { move: true, zoom: 8 });
+    applySelection({ kind: 'dam', name: p[2], lat: Number(p[0]), lon: Number(p[1]) }, { move: true, zoom: 8, load: fetchNow });
   }
-  if (fetchNow) load();
 }
 $('water').addEventListener('change', () => {
   tabScroll.forecast = 0;
@@ -2045,7 +2101,7 @@ $('water').addEventListener('change', () => {
   onWaterChange(true);
 });
 
-$('load').addEventListener('click', load);
+$('load').addEventListener('click', () => load(loadedSel ? { reload: true } : undefined));
 
 /* ---------- catch log ---------- */
 function logs() {
@@ -2060,10 +2116,20 @@ function saveLogs(a) {
   try { localStorage.setItem('basscastLogs', JSON.stringify(a)); return true; } catch { return false; }
 }
 
+// The scores in dayInfo belong to the loaded spot, so a session is only scored when it is logged there.
+function logMatchesLoaded(name) {
+  if (!loadedSel) return false;
+  const k = keyForName(name), lk = spotKeyOf(loadedSel);
+  return k || lk ? k === lk : cleanName(name).toLowerCase() === cleanName(loadedSel.name).toLowerCase();
+}
+// Whole bass only, within the same limits as a restored backup (sanitizeLog).
+function catchCount(v) { return Math.min(9999, Math.max(0, Math.round(Number(v)) || 0)); }
 function updateLogForecast() {
   const d = $('resultDate').value;
   const info = dayInfo[d];
-  $('logForecast').textContent = info
+  $('logForecast').textContent = info && !logMatchesLoaded($('logSpot').value)
+    ? `The forecast on screen is for ${loadedSel.name}. Sessions at other spots are saved without a score.`
+    : info
     ? `Forecast for ${d}: score ${info.avg}, ${info.window ? 'best window ' + info.window : 'best hour ' + info.best}. It will be saved with this session.`
     : 'No score for this date yet. Scores cover the past 7 days and the next 7 once a spot is chosen, so older sessions are saved without one.';
 }
@@ -2605,6 +2671,7 @@ $('logs').addEventListener('click', e => {
 });
 
 $('resultDate').addEventListener('change', updateLogForecast);
+$('logSpot').addEventListener('input', updateLogForecast);
 $('logs').addEventListener('click', e => {
   if (!e.target.closest('#logMore')) return;
   logShowAll = !logShowAll;
@@ -2624,13 +2691,13 @@ $('saveCatch').addEventListener('click', () => {
   btn.disabled = true;
   const a = logs();
   const date = $('resultDate').value || localISODate(new Date());
-  const info = dayInfo[date];
+  const info = logMatchesLoaded($('logSpot').value) ? dayInfo[date] : null;
   const hours = Number($('resultHours').value);
   a.unshift({
     date,
     // Same limits as a restored backup (sanitizeLog), so typed and restored sessions match.
     spot: $('logSpot').value.trim().slice(0, 80),
-    count: Math.min(9999, Math.max(0, Number($('resultCount').value) || 0)),
+    count: catchCount($('resultCount').value),
     hours: Number.isFinite(hours) && hours > 0 ? hours : null,
     lure: $('lure').value.trim().slice(0, 200),
     score: info ? info.avg : null,
@@ -2649,7 +2716,7 @@ $('saveCatch').addEventListener('click', () => {
     btn.textContent = 'Saved';
     btn.classList.add('is-done');
     setTimeout(() => { btn.textContent = 'Save session'; btn.classList.remove('is-done'); btn.disabled = false; }, 1400);
-    if (settings.learn && currentInfluence().active && typeof heroState !== 'undefined' && heroState === 'ready') load();
+    if (settings.learn && currentInfluence().active && typeof heroState !== 'undefined' && heroState === 'ready') load({ reuse: true });
   } else {
     $('logStatus').textContent = 'This browser would not save the session.';
     btn.disabled = false;
@@ -3076,7 +3143,7 @@ function drawShareCanvas(d, canvas) {
 
   // One place that reads what is on screen, used for both the card and the plain-text summary.
   function collect() {
-    var spot = chosenName || '';
+    var spot = loadedSel ? loadedSel.name : '';
     var score = read('gaugePinVal');
     var win = read('bestWindow').replace(/^Fish\s+/i, '');
     if (!spot || !/^\d+$/.test(score) || !win || /^Checking/i.test(win)) return null;
@@ -3360,7 +3427,7 @@ function drawShareCanvas(d, canvas) {
   }
   function refreshForecast() {
     // Re-draw the forecast in the new units or advice, if one is showing.
-    if (typeof heroState !== 'undefined' && heroState === 'ready') load();
+    if (typeof heroState !== 'undefined' && heroState === 'ready') load({ reuse: true });
   }
   function changed(k) {
     saveSettings();

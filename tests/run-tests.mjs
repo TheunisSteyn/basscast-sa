@@ -66,7 +66,7 @@ function memoryStorage(init) {
 const EXPORTS = ['buildContext', 'applyMeasured', 'scoreDayV2', 'pressureTrend', 'buildAdvice', 'regionFor', 'seasonFor',
   'moonInfo', 'solunarFor', 'seasonStage', 'parseWaterInput', 'cleanSettings', 'sanitizeLog', 'esc', 'quality',
   'currentInfluence', 'logs', 'BASE_INFLUENCE', 'FACTOR_KEYS', 'CLARITY', 'getMeasured', 'getClarity', 'loadSpots', 'loadNotes'];
-const OPTIONAL = ['cleanForecast', 'readObj', 'cachedForecast'];
+const OPTIONAL = ['cleanForecast', 'readObj', 'cachedForecast', 'catchCount', 'forecastOutOfDate', 'zonedNow'];
 function loadApp(source, storageInit) {
   const localStorage = memoryStorage(storageInit);
   const doc = stub();
@@ -305,6 +305,26 @@ await test('restored sessions are trimmed and typed', () => {
   assert.equal(r.spot.length, 80); assert.equal(r.lure.length, 200); assert.equal(r.count, 7); assert.equal(r.hours, null);
   assert.equal(r.score, 100); assert.equal(r.tech, null); assert.equal(r.period, null); assert.equal(r.spotKey, null); assert.equal(r.factors, null);
   assert.equal(current.app.sanitizeLog({ date: '<x>' }), null);
+});
+await test('a typed catch count is saved as whole bass, like a restored one', () => {
+  const c = current.app.catchCount;
+  assert.equal(c('2.5'), 3); assert.equal(c('2.4'), 2); assert.equal(c(''), 0); assert.equal(c('abc'), 0); assert.equal(c('-3'), 0); assert.equal(c('123456'), 9999);
+  for (const v of ['2.5', '7', '-1', 'x']) assert.equal(c(v), current.app.sanitizeLog({ date: '2026-10-01', count: v }).count);
+});
+await test('a saved forecast that ends before today is refused', () => {
+  const last = fx.daily.time[fx.daily.time.length - 1];
+  assert.equal(current.app.forecastOutOfDate(fx, last), false);
+  assert.equal(current.app.forecastOutOfDate(fx, fx.daily.time[0]), false);
+  const next = new Date(last + 'T12:00:00Z'); next.setUTCDate(next.getUTCDate() + 1);
+  assert.equal(current.app.forecastOutOfDate(fx, next.toISOString().slice(0, 10)), true);
+  assert.equal(current.app.forecastOutOfDate({ daily: { time: [] } }, last), true);
+});
+await test('"now" is read in the spot\'s time zone, not the phone\'s', () => {
+  const z = current.app.zonedNow, t = new Date('2026-11-05T22:30:00Z');
+  assert.deepEqual({ ...z('Africa/Johannesburg', t) }, { date: '2026-11-06', hour: '00' });
+  assert.deepEqual({ ...z('Europe/London', t) }, { date: '2026-11-05', hour: '22' });
+  assert.deepEqual({ ...z('Not/AZone', t) }, { date: '2026-11-06', hour: '00' });
+  assert.deepEqual({ ...z(undefined, t) }, { date: '2026-11-06', hour: '00' });
 });
 await test('measured water temperature input is validated', () => {
   const p = current.app.parseWaterInput;
